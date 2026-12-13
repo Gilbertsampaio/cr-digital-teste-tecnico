@@ -122,8 +122,8 @@ describe('DashboardService.painel', () => {
 });
 
 describe('resumirSnapshots', () => {
-  const kpi = (semaforo: 'VERDE' | 'AMARELO' | 'VERMELHO', override: number | null = null) => ({
-    medicao_id: 1,
+  const kpi = (medicao_id: number, semaforo: 'VERDE' | 'AMARELO' | 'VERMELHO', override: number | null = null) => ({
+    medicao_id,
     indicador_id: 1,
     nome: 'Delay',
     unidade: '%',
@@ -150,12 +150,22 @@ describe('resumirSnapshots', () => {
   });
 
   it('médias, contagem de semáforos e overrides com a saúde da planta', () => {
-    const resumo = resumirSnapshots([snap(70, [kpi('VERMELHO', 3), kpi('VERDE')]), snap(76, [kpi('AMARELO')])]);
+    const resumo = resumirSnapshots([
+      snap(70, [kpi(1, 'VERMELHO', 3), kpi(2, 'VERDE')]),
+      snap(76, [kpi(3, 'AMARELO')]),
+    ]);
     expect(resumo).toEqual({
       medias: { delay: 6, speed_loss: 3, waste: 1, oee: 73 },
       semaforos: { VERDE: 1, AMARELO: 1, VERMELHO: 1 },
       overrides: 1,
       saude_operacional: 'ATENCAO_REVISAR_N3', // 40 (OEE) + 10 (delay)
     });
+  });
+
+  it('snapshots do mesmo dia compartilham medições: cada medição conta uma vez', () => {
+    const medicoesDoDia = [kpi(1, 'VERMELHO', 3), kpi(2, 'VERMELHO')];
+    const resumo = resumirSnapshots([snap(80, medicoesDoDia), snap(80, medicoesDoDia), snap(80, medicoesDoDia)]);
+    expect(resumo?.semaforos).toEqual({ VERDE: 0, AMARELO: 0, VERMELHO: 2 });
+    expect(resumo?.overrides).toBe(1);
   });
 });

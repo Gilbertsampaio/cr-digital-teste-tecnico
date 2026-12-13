@@ -58,7 +58,10 @@ export function resumirSnapshots(snapshots: SnapshotDashboard[]): ResumoDashboar
   const soma = (campo: 'delay' | 'speed_loss' | 'waste' | 'oee') => snapshots.reduce((s, x) => s + x[campo], 0);
   const semaforos: Record<Semaforo, number> = { VERDE: 0, AMARELO: 0, VERMELHO: 0 };
   let overrides = 0;
-  for (const kpi of snapshots.flatMap((s) => s.kpis)) {
+  // Snapshots do mesmo dia compartilham as medições do período: cada medição conta uma vez só
+  // (o legado somava por snapshot, com repetição, mas só registrava isso em log)
+  const medicoes = new Map(snapshots.flatMap((s) => s.kpis).map((k) => [k.medicao_id, k]));
+  for (const kpi of medicoes.values()) {
     semaforos[kpi.semaforo]++;
     if (kpi.override_valor !== null) overrides++;
   }
