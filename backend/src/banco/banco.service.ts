@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common';
 import type pg from 'pg';
 import { contextoAtual } from './contexto-requisicao.js';
+import { estadoProcesso } from './estado-processo.js';
 
 export const POOL_PG = Symbol('POOL_PG');
 
@@ -19,6 +20,7 @@ export class BancoService implements ExecutorSql, OnModuleDestroy {
   async query<T extends pg.QueryResultRow = pg.QueryResultRow>(sql: string, params: unknown[] = []): Promise<T[]> {
     const contexto = contextoAtual();
     if (contexto) contexto.consultas++;
+    estadoProcesso.registrarConsulta();
     const resultado = await this.pool.query<T>(sql, params);
     return resultado.rows;
   }

@@ -4,11 +4,11 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
 import { carregarConfig } from './config.js';
-import { configurarApp } from './configurar-app.js';
+import { configurarApp, OPCOES_APP } from './configurar-app.js';
 
 async function bootstrap() {
   const config = carregarConfig();
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, OPCOES_APP);
   app.disable('x-powered-by');
   app.enableShutdownHooks();
   configurarApp(app);
