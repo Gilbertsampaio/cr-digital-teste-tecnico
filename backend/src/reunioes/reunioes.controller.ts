@@ -10,7 +10,7 @@ export class ReunioesController {
 
   // GET /api/reunioes?plantaId=&nivel=&turno=&limit=&cursor=
   @Get()
-  listar(@Query() q: Record<string, string | undefined>) {
+  listar(@Query() q: Record<string, unknown>) {
     return this.service.listar({
       plantaId: idOpcional(q.plantaId, 'plantaId', MAX_INT4),
       nivel: nivelOpcional(q.nivel),
@@ -19,5 +19,4 @@ export class ReunioesController {
       cursor: cursor(q.cursor),
     });
   }
-
 }

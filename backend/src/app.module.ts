@@ -5,11 +5,7 @@ import { ReferenciasModule } from './referencias/referencias.module.js';
 import { ReunioesModule } from './reunioes/reunioes.module.js';
 
 @Module({
-  imports: [
-    BancoModule,
-    ReferenciasModule,
-    ReunioesModule,
-  ],
+  imports: [BancoModule, ReferenciasModule, ReunioesModule],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
