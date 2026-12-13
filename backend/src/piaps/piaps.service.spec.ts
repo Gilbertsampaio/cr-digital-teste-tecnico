@@ -55,7 +55,7 @@ describe('mapearPiap', () => {
       [{ ...esc(1, 1, 'N1', 'N2'), nivel_origem: null, nivel_destino: null }],
       [{ id: 9, entidade_id: 1, pessoa_id: null, autor: null, texto: 'oi', criado_em: null }],
     );
-    expect(item).toMatchObject({ criado_por: null, problema: '', top3: false, status: '' });
+    expect(item).toMatchObject({ criado_por: null, problema: '', top3: false, status: '', nivel_atual: 'N2' });
     expect(item.escalonamentos[0]).toMatchObject({
       nivel_origem: 'N1',
       nivel_destino: 'N2',

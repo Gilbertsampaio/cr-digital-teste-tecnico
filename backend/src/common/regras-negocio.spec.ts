@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   arredondar,
   avaliarSaudePlanta,
+  niveisDoPiap,
   pontuarRiscoPlanta,
   calcularPrioridadePiap,
   calcularSemaforo,
@@ -316,5 +317,19 @@ describe('arredondar', () => {
   it('arredonda para 2 casas por padrão', () => {
     expect(arredondar(76.8333)).toBe(76.83);
     expect(arredondar(1.005, 1)).toBe(1);
+  });
+});
+
+describe('niveisDoPiap', () => {
+  it('sem escalonamentos o PIAP está em N1', () => {
+    expect(niveisDoPiap([])).toEqual({ maior: 1, atual: 1 });
+  });
+
+  it('destino nulo conta como N2, como no legado', () => {
+    expect(niveisDoPiap([null])).toEqual({ maior: 2, atual: 2 });
+  });
+
+  it('após uma devolução, atual é o último destino e maior continua sendo o pico', () => {
+    expect(niveisDoPiap(['N2', 'N4', 'N2'])).toEqual({ maior: 4, atual: 2 });
   });
 });

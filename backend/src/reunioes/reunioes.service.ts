@@ -10,13 +10,9 @@ import {
 import { Inject, Injectable } from '@nestjs/common';
 import { NaoEncontrado } from '../common/erros.js';
 import { agruparPor, paginar, type Pagina } from '../common/paginacao.js';
+import type { LinhaEscalonamento } from '../common/linhas.js';
 import { ReferenciasService } from '../referencias/referencias.service.js';
-import {
-  ReunioesRepositorio,
-  type FiltroReunioes,
-  type LinhaEscalonamento,
-  type LinhaReuniaoLista,
-} from './reunioes.repositorio.js';
+import { ReunioesRepositorio, type FiltroReunioes, type LinhaReuniaoLista } from './reunioes.repositorio.js';
 
 export interface ReuniaoListaItem {
   id: number;
