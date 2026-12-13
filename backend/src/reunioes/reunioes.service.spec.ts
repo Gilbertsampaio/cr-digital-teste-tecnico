@@ -101,6 +101,18 @@ function montar(sobrescrever: Partial<Repo> = {}) {
         semaforo: null,
         concluido: null,
       },
+      {
+        id: 7,
+        dono_id: 1,
+        dono_existe: true,
+        dono_nome: 'Ana',
+        dono_cargo: 'Supervisora',
+        descricao: 'Plano cancelado',
+        prazo: '2026-11-01',
+        status: 'CANCELADO',
+        semaforo: 'VERDE',
+        concluido: false,
+      },
     ]),
     comentariosDosPlanos: vi
       .fn()
@@ -309,6 +321,16 @@ describe('ReunioesService.resumo', () => {
     expect(plano?.dono).toEqual({ id: 1, nome: 'Ana', cargo: 'Supervisora' });
     expect(plano?.comentarios).toEqual([{ id: 1, autor: 'Ana', texto: 'feito', criado_em: '2026-10-23 10:00:00' }]);
     expect(semDono).toMatchObject({ dono: null, concluido: false, comentarios: [], descricao: '' });
+  });
+
+  it('em_aberto segue a regra da listagem: cancelado com concluido = false não conta', async () => {
+    const { service } = montar();
+    const planos = (await service.resumo(10)).planos_acao;
+    expect(planos.map((p) => [p.id, p.em_aberto])).toEqual([
+      [5, true],
+      [6, true],
+      [7, false],
+    ]);
   });
 
   it('PIAPS com a cadeia de escalonamentos e comentários da reunião', async () => {

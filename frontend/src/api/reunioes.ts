@@ -89,6 +89,8 @@ export interface ResumoReuniao extends Metricas {
     status: string;
     semaforo: string;
     concluido: boolean;
+    // Calculado na API com a mesma regra da listagem (cancelado não conta)
+    em_aberto: boolean;
     comentarios: Comentario[];
   }[];
   piaps: {

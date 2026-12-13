@@ -139,6 +139,12 @@ describe.skipIf(pular)('API CR Digital (e2e)', () => {
           }),
         );
       }
+      // em_aberto bate com total_planos_abertos da listagem (reunião 9: um plano cancelado, nenhum aberto)
+      const lista = await http().get('/api/reunioes?limit=10').expect(200);
+      const nove = await http().get('/api/reunioes/9/resumo').expect(200);
+      expect(nove.body.planos_acao.filter((p: { em_aberto: boolean }) => p.em_aberto).length).toBe(
+        lista.body.itens.find((i: { id: number }) => i.id === 9).total_planos_abertos,
+      );
       expect(r.planos_acao[0]).toMatchObject({
         prazo: expect.stringMatching(DATA),
         dono: { nome: expect.any(String) },
