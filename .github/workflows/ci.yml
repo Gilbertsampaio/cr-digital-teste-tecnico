@@ -26,8 +26,8 @@ jobs:
     name: Lint, tipos e testes unitários
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -66,8 +66,8 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U pgr_dev -d pgr_teste" --health-interval 3s --health-timeout 3s --health-retries 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
@@ -84,7 +84,6 @@ jobs:
 
   benchmark:
     name: Benchmark legado x nova API
-    if: github.event_name != 'pull_request'
     needs: e2e
     runs-on: ubuntu-latest
     services:
@@ -102,13 +101,13 @@ jobs:
       REQUISICOES: '30'
       CONCORRENCIA: '4'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: backend/package-lock.json
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '8.0.x'
       - name: Build das duas APIs
@@ -126,6 +125,9 @@ jobs:
             curl -sf localhost:3300/health > /dev/null && curl -sf localhost:3400/health > /dev/null && break
             sleep 1
           done
+          # As duas precisam estar no ar: sem o legado não há comparação (o passo falha e os logs aparecem no fim)
+          curl -sf localhost:3300/health > /dev/null || { echo "Legado não respondeu em localhost:3300"; exit 1; }
+          curl -sf localhost:3400/health > /dev/null || { echo "API nova não respondeu em localhost:3400"; exit 1; }
       - name: Medição 1 - base original (sem índices)
         run: |
           echo "## Benchmark: base original, sem os índices novos" >> "$GITHUB_STEP_SUMMARY"
