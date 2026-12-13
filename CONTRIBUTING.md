@@ -23,7 +23,7 @@ Ex.: `feat/4-listagem-reunioes`, `perf/2-indices-banco`, `docs/14-decisoes`.
    - `bloqueante`: corrigido no próprio PR com `fix(review): … (#N)`;
    - `sugestão`: decidida pelo responsável do projeto; a decisão fica registrada em comentário no PR;
    - `detalhe`: aplicado ou descartado com justificativa.
-7. **Merge** (squash) em `develop` e o card vai para "Done".
+7. **Merge** em `develop` com merge commit (os commits do card ficam no histórico) e o card vai para "Done".
 
 ## Padrão de commits
 
