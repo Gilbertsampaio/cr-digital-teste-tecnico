@@ -129,12 +129,25 @@ export function Piaps() {
                   <td>
                     <SeloStatus mapa={STATUS_PIAP} valor={p.status} />
                   </td>
-                  <td className="text-suave" aria-hidden="true">
-                    {aberto === p.id ? '▴' : '▾'}
+                  <td>
+                    {/* Botão para teclado e leitor de tela; o clique na linha é só um atalho */}
+                    <button
+                      type="button"
+                      className="botao-icone"
+                      aria-expanded={aberto === p.id}
+                      aria-controls={`piap-detalhe-${p.id}`}
+                      aria-label={`Detalhes do PIAP ${p.id}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setAberto(aberto === p.id ? null : p.id);
+                      }}
+                    >
+                      <span aria-hidden="true">{aberto === p.id ? '▴' : '▾'}</span>
+                    </button>
                   </td>
                 </tr>
                 {aberto === p.id && (
-                  <tr>
+                  <tr id={`piap-detalhe-${p.id}`}>
                     <td colSpan={8} className="bg-slate-50">
                       <div className="grid gap-4 py-2 text-sm md:grid-cols-2">
                         <div className="space-y-2">
