@@ -4,12 +4,16 @@ export interface Pagina<T> {
   itens: T[];
 }
 
-/** Monta a página keyset: há próxima página quando a atual veio cheia. */
-export function paginar<T extends { id: number }>(itens: T[], limite: number): Pagina<T> {
+/**
+ * Monta a página keyset. O repositório busca `limite + 1` linhas: a linha a mais só indica que
+ * existe próxima página e é descartada, então `proximo_cursor` nunca aponta para uma página vazia.
+ */
+export function paginar<T extends { id: number }>(linhas: T[], limite: number): Pagina<T> {
+  const itens = linhas.slice(0, limite);
   const ultimo = itens[itens.length - 1];
   return {
     total: itens.length,
-    proximo_cursor: itens.length === limite && ultimo ? ultimo.id : null,
+    proximo_cursor: linhas.length > limite && ultimo ? ultimo.id : null,
     itens,
   };
 }
