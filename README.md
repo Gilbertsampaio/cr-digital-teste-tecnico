@@ -85,14 +85,19 @@ Alternativa para quem já tem `psql`, um usuário `pgr_dev` e o banco `pgr_teste
 `PGHOST=localhost PGPORT=5432 ./scripts/carga-psql.sh` carrega a partir dos CSVs. Nesse caso o `.env` só precisa de
 `PGR_DB_PORT=5432` (usuário e senha padrão já são `pgr_dev`/`pgr_dev_password`). Os índices podem ser reaplicados a qualquer momento com `npm run banco:indices`.
 
-## Rodando a API
+## Rodando a API e o painel
 
 Na raiz do projeto (Windows: Prompt de Comando ou PowerShell):
 
 ```bash
-npm run instalar      # dependências do backend
-npm run dev:backend   # API em http://localhost:3400
+npm run instalar      # dependências da raiz (concurrently), do backend e do frontend
+npm run dev:all       # API e painel juntos (Ctrl+C para os dois)
 ```
 
-Teste rápido: http://localhost:3400/api/plantas deve listar as plantas (confirma que a API alcança o banco).
-O painel web e o `npm run dev:all` (API e painel juntos) entram com o card do painel.
+- API: http://localhost:3400. Teste rápido: http://localhost:3400/health deve responder `"status":"ok"`.
+- Painel: http://localhost:5173. Se a porta 5173 estiver ocupada, o Vite usa a próxima livre (5174, 5175...) e
+  mostra o endereço certo no terminal.
+
+Para subir só uma das partes: `npm run dev:backend` ou `npm run dev:frontend`. O painel encaminha `/api` e `/health`
+para `http://localhost:3400`; se a API estiver em outro endereço, copie `frontend/.env.example` para `frontend/.env` e
+ajuste `API_PROXY`.

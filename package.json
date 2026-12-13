@@ -3,7 +3,7 @@
   "private": true,
   "description": "CR Digital: nova API (NestJS) e painel web (React) para rotinas industriais",
   "scripts": {
-    "instalar": "npm ci --prefix backend && npm ci --prefix frontend",
+    "instalar": "npm ci && npm ci --prefix backend && npm ci --prefix frontend",
     "banco:subir": "bash scripts/carga.sh",
     "banco:indices": "npm run banco:indices --prefix backend",
     "dev:backend": "npm run start:dev --prefix backend",
