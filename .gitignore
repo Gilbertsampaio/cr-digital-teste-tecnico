@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+.env
+*.log
+legado/bin/
+legado/obj/
+.DS_Store
