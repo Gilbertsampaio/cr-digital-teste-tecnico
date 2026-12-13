@@ -2,6 +2,7 @@ import {
   calcularSemaforo,
   classificarStatusTempo,
   converterNumeroFlexivel,
+  planoEmAberto,
   resolverMeta,
   valorEfetivo,
   type Semaforo,
@@ -210,6 +211,8 @@ export class ReunioesService {
         status: p.status ?? '',
         semaforo: p.semaforo ?? '',
         concluido: p.concluido === true,
+        // Mesma regra da contagem total_planos_abertos da listagem: cancelado não conta como aberto
+        em_aberto: planoEmAberto(p.concluido, p.status),
         comentarios: (comentariosPorPlano.get(p.id) ?? []).map((c) => ({
           id: c.id,
           autor: c.autor ?? 'N/A',
