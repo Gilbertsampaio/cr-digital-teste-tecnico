@@ -61,6 +61,9 @@ fix(review): valida plantaId acima do limite de INTEGER (#9)
 - Nomes em português (funções, variáveis, arquivos), alinhados ao domínio do CR Digital.
 - Backend: um módulo Nest por funcionalidade (`controller`, `service`, `repositorio`, `spec`), arquivos em kebab-case.
   Regra de negócio fica em função pura com teste; SQL só no repositório, sempre parametrizado.
+- Backend: todo parâmetro de construtor injetado usa `@Inject(Classe)` explícito. O `tsx` (usado no
+  `start:dev`) e o Vitest compilam com esbuild, que não emite `design:paramtypes`; sem o `@Inject` a
+  dependência chega `undefined` em desenvolvimento, mesmo funcionando no build com `tsc`.
 - Painel: componentes reaproveitáveis em `src/componentes`; hooks e funções em arquivos próprios
   (`useAlgo.ts`), nunca no arquivo do componente; mapas de status em `src/status.ts`, formatações em `src/formato.ts`.
 - Nunca dois arquivos na mesma pasta cujo nome só muda na caixa (`npm run verificar:nomes`).
