@@ -8,28 +8,35 @@ import { AppModule } from '../src/app.module.js';
 import { carregarConfig } from '../src/config.js';
 import { configurarApp, OPCOES_APP } from '../src/configurar-app.js';
 
-// Os testes e2e precisam do PostgreSQL carregado (scripts/carga.sh). Sem banco, são pulados com aviso.
-async function bancoDisponivel(): Promise<boolean> {
-  const cliente = new pg.Client({ ...carregarConfig().db, connectionTimeoutMillis: 2000 });
+const DATA = /^\d{4}-\d{2}-\d{2}$/;
+const DATA_HORA = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
+
+// Os testes e2e precisam do PostgreSQL carregado (scripts/carga.sh ou database.sql). Sem banco a suíte
+// falha, para nunca ficar verde sem ter testado nada. Pular é opção explícita: E2E_PULAR_SEM_BANCO=1
+async function verificarBanco(): Promise<string | null> {
+  const { db } = carregarConfig();
+  const cliente = new pg.Client({ ...db, connectionTimeoutMillis: 2000 });
   try {
     await cliente.connect();
     await cliente.query('SELECT 1 FROM reuniao LIMIT 1');
-    return true;
-  } catch {
-    console.warn('PostgreSQL indisponível ou sem carga: testes e2e pulados.');
-    return false;
+    return null;
+  } catch (erro) {
+    return `PostgreSQL indisponível ou sem carga em ${db.host}:${db.port}/${db.database} (${(erro as Error).message}). Rode scripts/carga.sh ou confira o backend/.env.`;
   } finally {
     await cliente.end().catch(() => undefined);
   }
 }
 
-const temBanco = await bancoDisponivel();
+const falhaBanco = await verificarBanco();
+const pular = falhaBanco !== null && process.env.E2E_PULAR_SEM_BANCO === '1';
+if (pular) console.warn(`${falhaBanco} Testes e2e pulados (E2E_PULAR_SEM_BANCO=1).`);
 
-describe.skipIf(!temBanco)('API CR Digital (e2e)', () => {
+describe.skipIf(pular)('API CR Digital (e2e)', () => {
   let app: INestApplication;
   const http = () => request(app.getHttpServer());
 
   beforeAll(async () => {
+    if (falhaBanco) throw new Error(falhaBanco);
     const modulo = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = configurarApp(modulo.createNestApplication({ ...OPCOES_APP, logger: false }));
     await app.init();
@@ -63,8 +70,8 @@ describe.skipIf(!temBanco)('API CR Digital (e2e)', () => {
           id: 1,
           planta_nome: expect.stringMatching(/\(PL-\d{2}\)$/),
           nivel: expect.stringMatching(/^N[1-5]$/),
-          data_reuniao: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-          inicio: expect.stringMatching(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/),
+          data_reuniao: expect.stringMatching(DATA),
+          inicio: expect.stringMatching(DATA_HORA),
           total_participantes: expect.any(Number),
           total_presentes: expect.any(Number),
           total_piaps: expect.any(Number),
@@ -81,6 +88,7 @@ describe.skipIf(!temBanco)('API CR Digital (e2e)', () => {
 
     it('aplica filtros e pagina por cursor sem repetir itens', async () => {
       const p1 = await http().get('/api/reunioes?plantaId=3&nivel=n1&limit=5').expect(200);
+      expect(p1.body.itens.length).toBeGreaterThan(0);
       expect(
         p1.body.itens.every((r: { planta_id: number; nivel: string }) => r.planta_id === 3 && r.nivel === 'N1'),
       ).toBe(true);
@@ -89,6 +97,7 @@ describe.skipIf(!temBanco)('API CR Digital (e2e)', () => {
         .expect(200);
       const ids1 = p1.body.itens.map((r: { id: number }) => r.id);
       const ids2 = p2.body.itens.map((r: { id: number }) => r.id);
+      expect(ids2.length).toBeGreaterThan(0);
       expect(Math.min(...ids2)).toBeGreaterThan(Math.max(...ids1));
     });
 
@@ -108,13 +117,20 @@ describe.skipIf(!temBanco)('API CR Digital (e2e)', () => {
     it('síntese completa da reunião', async () => {
       const res = await http().get('/api/reunioes/2/resumo').expect(200);
       const r = res.body;
-      expect(r.reuniao).toMatchObject({ id: 2, planta: { codigo: expect.any(String) } });
+      expect(r.reuniao).toMatchObject({
+        id: 2,
+        planta: { codigo: expect.any(String) },
+        data_reuniao: expect.stringMatching(DATA),
+        inicio: expect.stringMatching(DATA_HORA),
+        fim: expect.stringMatching(DATA_HORA),
+      });
       expect(r.participantes.length).toBe(r.presenca.total);
       const ordens = r.pilares.map((p: { ordem: number }) => p.ordem);
       expect(ordens).toEqual([...ordens].sort((a: number, b: number) => a - b));
       expect(r.tempo_total_pilares_segundos).toBe(
         r.pilares.reduce((s: number, p: { timer_segundos: number }) => s + p.timer_segundos, 0),
       );
+      expect(r.indicadores.length).toBeGreaterThan(0);
       for (const i of r.indicadores) {
         expect(i).toEqual(
           expect.objectContaining({
@@ -123,9 +139,12 @@ describe.skipIf(!temBanco)('API CR Digital (e2e)', () => {
           }),
         );
       }
-      expect(Array.isArray(r.planos_acao)).toBe(true);
-      expect(Array.isArray(r.piaps)).toBe(true);
-      expect(Array.isArray(r.comentarios)).toBe(true);
+      expect(r.planos_acao[0]).toMatchObject({
+        prazo: expect.stringMatching(DATA),
+        dono: { nome: expect.any(String) },
+      });
+      expect(r.piaps[0]).toMatchObject({ criado_em: expect.stringMatching(DATA_HORA) });
+      expect(r.comentarios[0]).toMatchObject({ criado_em: expect.stringMatching(DATA_HORA) });
       // reunião + 8 blocos em paralelo, independentemente do número de participantes/planos/PIAPS
       expect(r.consultas_sql).toBe(9);
     });
@@ -136,7 +155,8 @@ describe.skipIf(!temBanco)('API CR Digital (e2e)', () => {
     });
 
     it('400 para id inválido', async () => {
-      await http().get('/api/reunioes/abc/resumo').expect(400);
+      const res = await http().get('/api/reunioes/abc/resumo').expect(400);
+      expect(res.body).toEqual({ erro: 'ID de reunião inválido', valor_recebido: 'abc' });
     });
   });
 
@@ -147,6 +167,7 @@ describe.skipIf(!temBanco)('API CR Digital (e2e)', () => {
       expect(res.body.snapshots).toHaveLength(10);
       expect(res.body.consultas_sql).toBe(3);
       const periodos = res.body.snapshots.map((s: { periodo: string }) => s.periodo);
+      for (const periodo of periodos) expect(periodo).toMatch(DATA);
       expect(periodos).toEqual([...periodos].sort().reverse());
       expect(res.body.resumo.saude_operacional).toMatch(/_N[1-4]$/);
       for (const s of res.body.snapshots) expect(s.kpis.length).toBeLessThanOrEqual(8);
@@ -159,9 +180,16 @@ describe.skipIf(!temBanco)('API CR Digital (e2e)', () => {
     });
 
     it('404 para planta inexistente e 400 para parâmetros inválidos', async () => {
-      await http().get('/api/dashboard/999').expect(404);
-      await http().get('/api/dashboard/x').expect(400);
-      await http().get('/api/dashboard/1?dias=31').expect(400);
+      expect((await http().get('/api/dashboard/999').expect(404)).body).toEqual({ erro: 'Planta não encontrada' });
+      expect((await http().get('/api/dashboard/x').expect(400)).body).toEqual({
+        erro: 'ID de planta inválido',
+        valor_recebido: 'x',
+      });
+      expect((await http().get('/api/dashboard/1?dias=31').expect(400)).body).toEqual({
+        erro: 'dias inválido',
+        minimo: 1,
+        maximo: 30,
+      });
     });
   });
 
@@ -170,6 +198,11 @@ describe.skipIf(!temBanco)('API CR Digital (e2e)', () => {
       const res = await http().get('/api/piaps?limit=50').expect(200);
       expect(res.body.total).toBe(50);
       expect(res.body.consultas_sql).toBe(3);
+      expect(res.body.itens[0]).toMatchObject({
+        criado_em: expect.stringMatching(DATA_HORA),
+        criado_por: { nome: expect.any(String) },
+        escalonamentos: [expect.objectContaining({ criado_em: expect.stringMatching(DATA_HORA) })],
+      });
       for (const p of res.body.itens) {
         expect(p.comentarios.length).toBeLessThanOrEqual(5);
         expect(p.prioridade).toMatch(/^P[0-3]_/);
@@ -185,7 +218,8 @@ describe.skipIf(!temBanco)('API CR Digital (e2e)', () => {
     });
 
     it('400 para status com caracteres inválidos', async () => {
-      await http().get("/api/piaps?status=ABERTO'--").expect(400);
+      const res = await http().get("/api/piaps?status=ABERTO'--").expect(400);
+      expect(res.body).toEqual({ erro: 'Filtro de status inválido' });
     });
   });
 
@@ -193,6 +227,7 @@ describe.skipIf(!temBanco)('API CR Digital (e2e)', () => {
     it('trilha com elo anterior e resumo do PIAP em uma consulta', async () => {
       const res = await http().get('/api/escalonamentos?limit=100').expect(200);
       expect(res.body.consultas_sql).toBe(1);
+      expect(res.body.itens[0].criado_em).toMatch(DATA_HORA);
       const encadeado = res.body.itens.find(
         (e: { campo_escalonado_id: number | null }) => e.campo_escalonado_id !== null,
       );
@@ -220,6 +255,7 @@ describe.skipIf(!temBanco)('API CR Digital (e2e)', () => {
 
     it('filtra por nível de origem e destino', async () => {
       const res = await http().get('/api/escalonamentos?nivelOrigem=N3&nivelDestino=N4').expect(200);
+      expect(res.body.itens.length).toBeGreaterThan(0);
       for (const e of res.body.itens) expect(e).toMatchObject({ nivel_origem: 'N3', nivel_destino: 'N4' });
     });
 
@@ -237,15 +273,32 @@ describe.skipIf(!temBanco)('API CR Digital (e2e)', () => {
 
     it('405 para escrita, mesmo com corpo inválido', async () => {
       const res = await http().post('/api/reunioes').expect(405);
-      expect(res.body.erro).toBe('Método não permitido');
+      expect(res.body).toEqual({ erro: 'Método não permitido', metodo_recebido: 'POST' });
+      expect(res.headers.allow).toBe('GET, HEAD, OPTIONS');
       await http().put('/api/reunioes').set('content-type', 'application/json').send('{x').expect(405);
+    });
+
+    it('HEAD e o preflight do CORS passam (o legado respondia 405)', async () => {
+      await http().head('/api/plantas').expect(200);
+      const preflight = await http()
+        .options('/api/plantas')
+        .set('Origin', 'http://localhost:5173')
+        .set('Access-Control-Request-Method', 'GET')
+        .expect(204);
+      expect(preflight.headers['access-control-allow-methods']).toBe('GET,HEAD,OPTIONS');
     });
 
     it('lista plantas e indicadores do cache', async () => {
       const plantas = await http().get('/api/plantas').expect(200);
       expect(plantas.body.total).toBe(12);
       expect(plantas.body.consultas_sql).toBe(0);
+      expect(plantas.body.itens[0]).toEqual({ id: 1, nome: expect.any(String), codigo: 'PL-01', ativa: true });
       const indicadores = await http().get('/api/indicadores').expect(200);
+      expect(indicadores.body.itens[0]).toMatchObject({
+        meta: expect.any(Number),
+        limite_verde: expect.any(Number),
+        limite_amarelo: expect.any(Number),
+      });
       expect(indicadores.body.itens.map((i: { nome: string }) => i.nome)).toEqual([
         'Delay',
         'Speed Loss',

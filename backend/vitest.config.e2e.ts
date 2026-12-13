@@ -8,5 +8,9 @@ export default defineConfig({
     testTimeout: 30000,
     hookTimeout: 30000,
     fileParallelism: false,
+    // Lê o backend/.env, como a API (caminho B do README: PostgreSQL local na 5432)
+    setupFiles: ['dotenv/config'],
+    // As contagens de consultas esperadas são as de cache quente: o TTL fica fixo, valha o que valer no .env
+    env: { CACHE_REFERENCIA_TTL_MS: '300000' },
   },
 });
