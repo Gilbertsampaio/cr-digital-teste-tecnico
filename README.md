@@ -17,9 +17,78 @@ e as regras de negócio em [docs/use-cases.md](docs/use-cases.md).
 └── docs/      enunciado e casos de uso
 ```
 
-## Rodando
+## Pré-requisitos
+
+- Node.js 20 ou superior (testado com 22)
+- PostgreSQL 16 ou superior, de um destes jeitos:
+  - **Docker** (Docker Desktop no Windows/macOS): o `docker-compose.yml` sobe o banco na porta **55432**;
+  - **PostgreSQL instalado na máquina** (ex.: instalador oficial no Windows): normalmente na porta **5432**, usuário `postgres`.
+- .NET 8 SDK apenas se quiser rodar o legado para comparar
+
+## Banco de dados
+
+Escolha **um** dos caminhos. O esquema (`sql/schema.sql`) e os dados (`sql/dados/`) são os do teste, sem alteração;
+os índices da nova API ficam em `sql/indices.sql`.
+
+### A) Com Docker (porta 55432)
+
+Sobe o container `pgr-postgres`, gera e carrega os dados e aplica os índices:
 
 ```bash
-PGR_DB_PORT=55432 ./scripts/carga.sh   # sobe o PostgreSQL com os dados do teste
-cd backend && npm ci && npm run start:dev
+./scripts/carga.sh                 # Linux / macOS / WSL
 ```
+
+```powershell
+.\scripts\carga.ps1                 # Windows PowerShell
+```
+
+Os padrões da API já apontam para esse banco (`localhost:55432`, `pgr_dev`/`pgr_dev_password`): não precisa de `.env`.
+
+### B) PostgreSQL instalado na máquina, sem Docker (porta 5432)
+
+1. Crie o banco vazio `pgr_teste` (pelo DBeaver/pgAdmin ou pelo terminal):
+
+   ```bash
+   createdb -U postgres pgr_teste
+   ```
+
+   ```bat
+   :: Windows (Prompt de Comando); ajuste a versão da pasta se for diferente
+   "C:\Program Files\PostgreSQL\16\bin\createdb.exe" -U postgres pgr_teste
+   ```
+
+2. Importe o arquivo único [`database.sql`](database.sql) (esquema + dados + índices, gerado com `pg_dump`).
+   Prefira o `psql`: o arquivo tem cerca de 40 MB e editores gráficos ficam lentos com ele.
+
+   ```bash
+   psql -U postgres -d pgr_teste -f database.sql
+   ```
+
+   ```bat
+   "C:\Program Files\PostgreSQL\16\bin\psql.exe" -U postgres -d pgr_teste -f database.sql
+   ```
+
+3. Crie `backend/.env` apontando para esse banco (as demais variáveis ficam no padrão):
+
+   ```
+   PGR_DB_PORT=5432
+   PGR_DB_USER=postgres
+   PGR_DB_PASSWORD=<senha definida na instalação>
+   ```
+
+> **Atenção ao `.env`:** cada variável deve aparecer **uma vez só**: com chave repetida, vale a **última** linha, o
+> que confunde quem edita só a primeira. Variáveis já definidas no ambiente do sistema têm prioridade sobre o `.env`.
+> Depois de editar o `.env`, **reinicie a API** (Ctrl+C e rode de novo): ele só é lido na inicialização.
+
+Alternativa para quem já tem `psql` e um usuário `pgr_dev`: `PGHOST=localhost PGPORT=5432 ./scripts/carga-psql.sh`
+carrega a partir dos CSVs. Os índices podem ser reaplicados a qualquer momento com `npm run banco:indices`.
+
+## Rodando a API
+
+```bash
+cd backend
+npm ci
+npm run start:dev    # API em http://localhost:3400 (teste: http://localhost:3400/health)
+```
+
+O painel web e o `npm run dev:all` (API e painel juntos) entram nos próximos cards.
