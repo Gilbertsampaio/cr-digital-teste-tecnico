@@ -4,7 +4,8 @@ import { Botao } from '../componentes/Botao';
 import { CabecalhoPagina } from '../componentes/CabecalhoPagina';
 import { CarregandoPagina } from '../componentes/Carregando';
 import { FalhaCarregamento } from '../componentes/FalhaCarregamento';
-import { BarraFiltros, Filtro } from '../componentes/Filtro';
+import { BarraFiltros, Filtro, FiltroNumero } from '../componentes/Filtro';
+import { numeroPositivo } from '../componentes/numeroPositivo';
 import { PaginacaoCursor } from '../componentes/PaginacaoCursor';
 import { RodapeMetricas } from '../componentes/RodapeMetricas';
 import { Selo, SeloStatus } from '../componentes/Selo';
@@ -28,7 +29,12 @@ export function Escalonamentos() {
   const paginacao = usePaginacaoCursor(JSON.stringify(filtros));
 
   const { dados, erro, carregando, recarregar } = useCarregarDados(
-    (sinal) => listarEscalonamentos({ ...filtros, limit: POR_PAGINA, cursor: paginacao.cursor }, sinal),
+    (sinal) =>
+      // piapId=0 na URL (link digitado à mão) vale como sem filtro, já que a API só aceita ids a partir de 1
+      listarEscalonamentos(
+        { ...filtros, piapId: numeroPositivo(filtros.piapId), limit: POR_PAGINA, cursor: paginacao.cursor },
+        sinal,
+      ),
     'Não foi possível carregar os escalonamentos.',
     [filtros, paginacao.cursor],
   );
@@ -53,16 +59,7 @@ export function Escalonamentos() {
           onMudar={(v) => mudar('nivelDestino', v)}
           opcoes={OPCOES_NIVEL}
         />
-        <label className="flex flex-col gap-1 text-xs font-medium text-suave">
-          PIAP
-          <input
-            className="controle w-28"
-            inputMode="numeric"
-            placeholder="Nº"
-            value={filtros.piapId}
-            onChange={(e) => mudar('piapId', e.target.value.replace(/\D/g, ''))}
-          />
-        </label>
+        <FiltroNumero rotulo="PIAP" valor={filtros.piapId} onMudar={(v) => mudar('piapId', v)} />
         {algumAtivo && (
           <Botao variante="secundario" onClick={limpar}>
             Limpar filtros
@@ -104,7 +101,7 @@ export function Escalonamentos() {
                 </td>
                 <td className="whitespace-nowrap">
                   {e.escalonamento_anterior ? (
-                    <span title={`Escalonamento #${e.escalonamento_anterior.id}`}>
+                    <span>
                       #{e.escalonamento_anterior.id} · {e.escalonamento_anterior.nivel_origem}→
                       {e.escalonamento_anterior.nivel_destino}
                     </span>
