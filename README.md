@@ -125,12 +125,13 @@ npm run build && npm run preview
 
 | Variável | Padrão |
 |---|---|
-| `PORT` | `3400` |
+| `PORT` / `HOST` | `3400` / `0.0.0.0` |
 | `PGR_DB_HOST` / `PGR_DB_PORT` | `localhost` / `55432` (use `5432` no caminho B) |
 | `PGR_DB_NAME` / `PGR_DB_USER` / `PGR_DB_PASSWORD` | `pgr_teste` / `pgr_dev` / `pgr_dev_password` (no caminho B: `postgres` e a sua senha) |
 | `PGR_DB_POOL_MAX` | `10` |
 | `PGR_DB_STATEMENT_TIMEOUT_MS` | `10000` |
 | `CACHE_REFERENCIA_TTL_MS` | `300000` |
+| `LOG_LEVEL` | `info` |
 
 A API nova usa a porta 3400 por padrão para poder rodar ao lado do legado (3300) e ser comparada com ele.
 
@@ -158,8 +159,8 @@ o banco não estiver disponível (para nunca ficarem verdes sem testar nada). Pa
 | `GET /api/escalonamentos` | `nivelOrigem`, `nivelDestino`, `piapId`, `limit`, `cursor` | Trilha N1 → N5 com o elo anterior e o resumo do PIAP |
 | `GET /api/plantas`, `GET /api/indicadores` | | Cadastros de apoio ao painel |
 
-Toda resposta traz `tempo_ms` e `consultas_sql`, como no legado. Listas trazem `total`, `itens` e
-`proximo_cursor` (use como `cursor` para a próxima página). Erros seguem o formato `{ "erro": "mensagem" }`.
+Toda resposta de sucesso traz `tempo_ms` e `consultas_sql`, como no legado. Listas trazem `total` e `itens`; as
+paginadas (reuniões, PIAPS, escalonamentos) trazem também `proximo_cursor` (use como `cursor` para a próxima página). Erros seguem o formato `{ "erro": "mensagem" }`.
 
 ```bash
 curl localhost:3400/health
@@ -178,8 +179,10 @@ Com a API nova (e, opcionalmente, o legado) no ar:
 NOVA_URL=http://localhost:3400 LEGADO_URL=http://localhost:3300 npm run bench
 ```
 
-O job **Benchmark legado x nova API** do CI faz essa comparação automaticamente, com e sem os índices novos,
-e publica a tabela no resumo da execução.
+A tabela mostra p50/p95, consultas SQL e falhas por rota; se a API nova falhar em alguma chamada, o comando termina
+com erro. Para medir a base original, sem os índices novos, carregue com `SEM_INDICES=1 ./scripts/carga-psql.sh` e
+depois aplique `npm run banco:indices`. O job **Benchmark legado x nova API** do CI faz as duas medições
+automaticamente e publica a tabela no resumo da execução.
 
 ## 6. Fluxo de trabalho
 

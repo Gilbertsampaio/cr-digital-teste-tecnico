@@ -47,10 +47,8 @@ async function chamar(url: string): Promise<{ ms: number; ok: boolean; consultas
   const inicio = performance.now();
   try {
     const res = await fetch(url);
-    const corpo = (await res.json().catch(() => null)) as {
-      consultas_sql?: number;
-      consultasAcumuladas?: number;
-    } | null;
+    // O /health do legado não informa consultas por requisição: a coluna sai "—"
+    const corpo = (await res.json().catch(() => null)) as { consultas_sql?: number } | null;
     return { ms: performance.now() - inicio, ok: res.ok, consultas: corpo?.consultas_sql ?? null };
   } catch {
     return { ms: performance.now() - inicio, ok: false, consultas: null };
@@ -112,7 +110,7 @@ async function principal() {
       const m = await medir(alvo, rota);
       medicoes.push(m);
       console.log(
-        `${alvo.nome.padEnd(6)} ${rota.padEnd(38)} p50=${fmt(m.p50)}ms p95=${fmt(m.p95)}ms sql=${m.consultas ?? '—'}`,
+        `${alvo.nome.padEnd(6)} ${rota.padEnd(38)} p50=${fmt(m.p50)}ms p95=${fmt(m.p95)}ms sql=${m.consultas ?? '—'} falhas=${m.falhas}/${REQUISICOES}`,
       );
     }
   }
@@ -122,9 +120,9 @@ async function principal() {
     `Requisições por rota: ${REQUISICOES} (concorrência ${CONCORRENCIA}, aquecimento ${AQUECIMENTO})`,
     '',
     comLegado
-      ? '| Rota | SQL legado | SQL nova | p50 legado (ms) | p50 nova (ms) | p95 legado (ms) | p95 nova (ms) | Ganho p50 |'
-      : '| Rota | SQL | p50 (ms) | p95 (ms) | média (ms) |',
-    comLegado ? '|---|---:|---:|---:|---:|---:|---:|---:|' : '|---|---:|---:|---:|---:|',
+      ? '| Rota | SQL legado | SQL nova | p50 legado (ms) | p50 nova (ms) | p95 legado (ms) | p95 nova (ms) | Ganho p50 | Falhas legado | Falhas nova |'
+      : '| Rota | SQL | p50 (ms) | p95 (ms) | média (ms) | Falhas |',
+    comLegado ? '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|' : '|---|---:|---:|---:|---:|---:|',
   ];
   for (const rota of ROTAS) {
     const nova = medicoes.find((m) => m.rota === rota && m.alvo === 'nova')!;
@@ -132,17 +130,23 @@ async function principal() {
     if (comLegado && legado) {
       const ganho = legado.p50 / nova.p50;
       linhas.push(
-        `| \`${rota}\` | ${legado.consultas ?? '—'} | ${nova.consultas ?? '—'} | ${fmt(legado.p50)} | ${fmt(nova.p50)} | ${fmt(legado.p95)} | ${fmt(nova.p95)} | ${Number.isFinite(ganho) ? `${ganho.toFixed(1)}×` : '—'} |`,
+        `| \`${rota}\` | ${legado.consultas ?? '—'} | ${nova.consultas ?? '—'} | ${fmt(legado.p50)} | ${fmt(nova.p50)} | ${fmt(legado.p95)} | ${fmt(nova.p95)} | ${Number.isFinite(ganho) ? `${ganho.toFixed(1)}×` : '—'} | ${legado.falhas} | ${nova.falhas} |`,
       );
     } else {
       linhas.push(
-        `| \`${rota}\` | ${nova.consultas ?? '—'} | ${fmt(nova.p50)} | ${fmt(nova.p95)} | ${fmt(nova.media)} |`,
+        `| \`${rota}\` | ${nova.consultas ?? '—'} | ${fmt(nova.p50)} | ${fmt(nova.p95)} | ${fmt(nova.media)} | ${nova.falhas} |`,
       );
     }
   }
   const tabela = linhas.join('\n');
   console.log(`\n${tabela}\n`);
   if (process.env.SAIDA_MD) await writeFile(process.env.SAIDA_MD, `${tabela}\n`, { flag: 'a' });
+  // Latência só vale se a API nova respondeu tudo: qualquer falha dela reprova o benchmark (e o job do CI)
+  const falhasNova = medicoes.filter((m) => m.alvo === 'nova').reduce((s, m) => s + m.falhas, 0);
+  if (falhasNova > 0) {
+    console.error(`A API nova falhou em ${falhasNova} requisições: os tempos acima não contam essas chamadas.`);
+    process.exitCode = 1;
+  }
 }
 
 await principal();

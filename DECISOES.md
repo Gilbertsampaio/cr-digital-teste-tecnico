@@ -131,7 +131,7 @@ Os nomes e formatos dos campos do legado foram mantidos (snake_case, datas `yyyy
 
 | Rota | Campos novos |
 |---|---|
-| todas as listas | `proximo_cursor`; parâmetros `limit` (1–100) e `cursor` |
+| listas paginadas (reuniões, PIAPS, escalonamentos) | `proximo_cursor`; parâmetros `limit` (1–100) e `cursor` |
 | `/api/reunioes` | `status_tempo` (aderência do cronômetro ao tempo previsto do nível) |
 | `/api/reunioes/:id/resumo` | `presenca` (totais), `reuniao.status_tempo`, `meta` e `tipo_periodo` nos indicadores (pedidos no caso de uso 3.6 e ausentes no legado), `criado_em` nos escalonamentos, `id` e `autor` nos comentários dos planos, `em_aberto` nos planos (mesma regra de `total_planos_abertos`: cancelado não conta) |
 | `/api/dashboard/:plantaId` | `resumo` com médias, contagem de semáforos, overrides e `saude_operacional` |
@@ -148,7 +148,7 @@ Os nomes e formatos dos campos do legado foram mantidos (snake_case, datas `yyyy
 | Medições do dashboard com `LIMIT 8` **sem `ORDER BY`** (resultado não determinístico) | Até 8 por período, ordenadas por id |
 | Comentários recentes do PIAP só por `criado_em DESC LIMIT 5` (empates sem ordem definida) | Desempate por id, usando o índice `ix_comentario_entidade` |
 | Profundidade da cadeia de escalonamentos limitada a 5 e sem proteção contra ciclo | Segue a cadeia até a origem (salvaguarda de 10 elos) e para se encontrar um ciclo |
-| Meta do período com `LIMIT 1` **sem `ORDER BY`** (há 9.100 combinações planta/indicador/dia com metas diferentes) | Vale a meta de menor id, no dashboard e no resumo |
+| Meta do período com `LIMIT 1` **sem `ORDER BY`**: 10.568 combinações planta/indicador/dia têm mais de uma linha de meta e, em 9.100, o `tipo_periodo` diverge (o valor é o mesmo), então o legado devolvia um `tipo_periodo` aleatório | Vale a linha de menor id, no dashboard e no resumo |
 | Diagnóstico da planta (só em log) somava semáforos e overrides por snapshot, repetindo as medições de snapshots do mesmo dia | `resumo` do dashboard conta cada medição uma vez (ex.: planta 8, 30 dias: 65 medições, não 233) |
 | Tendência derivada comparava com o snapshot **seguinte** (lista em ordem decrescente) | Compara com o snapshot cronologicamente anterior |
 | Tendência só era derivada quando o `kpi_json` era inválido; objeto sem `tendencia` saía sempre ESTAVEL | Deriva pelo OEE sempre que `tendencia`/`trend` faltam ou estão em branco |
