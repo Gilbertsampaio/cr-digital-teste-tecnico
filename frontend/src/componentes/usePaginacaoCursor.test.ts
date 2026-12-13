@@ -33,4 +33,12 @@ describe('usePaginacaoCursor', () => {
     rerender({ chave: 'b' });
     expect(result.current).toMatchObject({ cursor: 0, pagina: 1 });
   });
+
+  it('não recupera a página antiga ao voltar para os filtros anteriores', () => {
+    const { result, rerender } = renderHook(({ chave }) => usePaginacaoCursor(chave), { initialProps: { chave: 'a' } });
+    act(() => result.current.avancar(20));
+    rerender({ chave: 'b' });
+    rerender({ chave: 'a' });
+    expect(result.current).toMatchObject({ cursor: 0, pagina: 1 });
+  });
 });
