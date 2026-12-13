@@ -1,0 +1,147 @@
+name: CI
+
+on:
+  push:
+    branches: [develop, homolog, main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: '22'
+  PGR_DB_HOST: localhost
+  PGR_DB_PORT: '5432'
+  PGR_DB_NAME: pgr_teste
+  PGR_DB_USER: pgr_dev
+  PGR_DB_PASSWORD: pgr_dev_password
+
+jobs:
+  qualidade:
+    name: Lint, tipos e testes unitários
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Nomes que só mudam na caixa
+        run: node dev-scripts/verificar-nomes-caixa.mjs
+      - name: Backend
+        working-directory: backend
+        run: |
+          npm ci
+          npm run lint
+          npm run typecheck
+          npm run test:cov
+          npm run build
+      - name: Frontend
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run lint
+          npm test
+          npm run build
+
+  e2e:
+    name: Testes de integração (PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: pgr_teste
+          POSTGRES_USER: pgr_dev
+          POSTGRES_PASSWORD: pgr_dev_password
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U pgr_dev -d pgr_teste" --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Carga do banco (esquema, CSV e índices)
+        run: ./scripts/carga-psql.sh
+        env:
+          PGPORT: '5432'
+      - name: Testes e2e
+        working-directory: backend
+        run: |
+          npm ci
+          npm run test:e2e
+
+  benchmark:
+    name: Benchmark legado x nova API
+    needs: e2e
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: pgr_teste
+          POSTGRES_USER: pgr_dev
+          POSTGRES_PASSWORD: pgr_dev_password
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U pgr_dev -d pgr_teste" --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      PGPORT: '5432'
+      REQUISICOES: '30'
+      CONCORRENCIA: '4'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build das duas APIs
+        run: |
+          dotnet build legado/Legado.csproj -c Release
+          npm ci --prefix backend
+          npm run build --prefix backend
+      - name: Carga sem os índices novos (base como o legado encontra)
+        run: SEM_INDICES=1 ./scripts/carga-psql.sh
+      - name: Subir as APIs
+        run: |
+          PORT=3300 nohup dotnet legado/bin/Release/net8.0/Legado.dll > legado.log 2>&1 &
+          PORT=3400 nohup node backend/dist/main.js > nova.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf localhost:3300/health > /dev/null && curl -sf localhost:3400/health > /dev/null && break
+            sleep 1
+          done
+          # As duas precisam estar no ar: sem o legado não há comparação (o passo falha e os logs aparecem no fim)
+          curl -sf localhost:3300/health > /dev/null || { echo "Legado não respondeu em localhost:3300"; exit 1; }
+          curl -sf localhost:3400/health > /dev/null || { echo "API nova não respondeu em localhost:3400"; exit 1; }
+      - name: Medição 1 - base original (sem índices)
+        run: |
+          echo "## Benchmark: base original, sem os índices novos" >> "$GITHUB_STEP_SUMMARY"
+          LEGADO_URL=http://localhost:3300 NOVA_URL=http://localhost:3400 SAIDA_MD="$GITHUB_STEP_SUMMARY" npm run bench --prefix backend
+      - name: Aplicar os índices
+        run: psql -v ON_ERROR_STOP=1 -q -h localhost -U pgr_dev -d pgr_teste < sql/indices.sql
+        env:
+          PGPASSWORD: pgr_dev_password
+      - name: Medição 2 - com os índices (os dois se beneficiam)
+        run: |
+          echo "## Benchmark: com sql/indices.sql aplicado" >> "$GITHUB_STEP_SUMMARY"
+          LEGADO_URL=http://localhost:3300 NOVA_URL=http://localhost:3400 SAIDA_MD="$GITHUB_STEP_SUMMARY" npm run bench --prefix backend
+      - name: Logs das APIs
+        if: always()
+        run: |
+          tail -n 50 legado.log || true
+          tail -n 50 nova.log || true
