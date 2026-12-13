@@ -6,7 +6,7 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { carregarConfig } from '../src/config.js';
-import { configurarApp } from '../src/configurar-app.js';
+import { configurarApp, OPCOES_APP } from '../src/configurar-app.js';
 
 // Os testes e2e precisam do PostgreSQL carregado (scripts/carga.sh). Sem banco, são pulados com aviso.
 async function bancoDisponivel(): Promise<boolean> {
@@ -31,7 +31,7 @@ describe.skipIf(!temBanco)('API CR Digital (e2e)', () => {
 
   beforeAll(async () => {
     const modulo = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = configurarApp(modulo.createNestApplication({ logger: false }));
+    app = configurarApp(modulo.createNestApplication({ ...OPCOES_APP, logger: false }));
     await app.init();
     // Aquece o cache de referências para que a contagem de consultas seja a de regime
     await http().get('/api/plantas');
@@ -46,6 +46,9 @@ describe.skipIf(!temBanco)('API CR Digital (e2e)', () => {
     it('200 com o banco no ar', async () => {
       const res = await http().get('/health').expect(200);
       expect(res.body).toMatchObject({ status: 'ok', servico: 'cr-digital-api', banco: 'postgres' });
+      // Campos mantidos do legado
+      expect(res.body.consultasAcumuladas).toBeGreaterThan(0);
+      expect(new Date(res.body.ultimaRequisicaoEm).getTime()).not.toBeNaN();
     });
   });
 
@@ -232,9 +235,10 @@ describe.skipIf(!temBanco)('API CR Digital (e2e)', () => {
       expect(res.body).toEqual({ erro: 'Rota não encontrada', caminho: '/api/nao-existe' });
     });
 
-    it('405 para escrita', async () => {
+    it('405 para escrita, mesmo com corpo inválido', async () => {
       const res = await http().post('/api/reunioes').expect(405);
       expect(res.body.erro).toBe('Método não permitido');
+      await http().put('/api/reunioes').set('content-type', 'application/json').send('{x').expect(405);
     });
 
     it('lista plantas e indicadores do cache', async () => {
