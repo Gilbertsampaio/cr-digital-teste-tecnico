@@ -1,0 +1,18 @@
+{
+  "name": "cr-digital",
+  "private": true,
+  "description": "CR Digital: nova API (NestJS) para rotinas industriais",
+  "scripts": {
+    "instalar": "npm ci --prefix backend",
+    "banco:subir": "bash scripts/carga.sh",
+    "banco:indices": "npm run banco:indices --prefix backend",
+    "dev:backend": "npm run start:dev --prefix backend",
+    "build": "npm run build --prefix backend",
+    "lint": "npm run lint --prefix backend",
+    "typecheck": "npm run typecheck --prefix backend",
+    "test": "npm test --prefix backend",
+    "test:e2e": "npm run test:e2e --prefix backend",
+    "bench": "npm run bench --prefix backend",
+    "verificar:nomes": "node dev-scripts/verificar-nomes-caixa.mjs"
+  }
+}
