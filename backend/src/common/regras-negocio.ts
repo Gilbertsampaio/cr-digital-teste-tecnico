@@ -97,6 +97,17 @@ export function ordemNivel(nivel: string | null | undefined): number {
   return n ? Number(n.slice(1)) : 0;
 }
 
+/**
+ * Níveis de um PIAP a partir dos destinos dos seus escalonamentos em ordem de id.
+ * Destino nulo conta como N2 (padrão do legado). `maior` é o nível mais alto já alcançado (pesa na
+ * prioridade); `atual` é o destino do último escalonamento (pode ser menor após uma devolução).
+ * Sem escalonamentos, o PIAP está em N1.
+ */
+export function niveisDoPiap(destinos: (string | null)[]): { maior: number; atual: number } {
+  const ordens = destinos.map((d) => ordemNivel(d ?? 'N2'));
+  return { maior: Math.max(1, ...ordens), atual: ordens.at(-1) ?? 1 };
+}
+
 /** Tempo previsto (segundos) do ritual por nível hierárquico. */
 export function tempoEsperadoPorNivel(nivel: string | null | undefined): number {
   switch (normalizarNivel(nivel)) {
