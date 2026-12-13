@@ -1,21 +1,20 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { agruparPor, paginar } from '../common/paginacao.js';
-import { calcularPrioridadePiap, ordemNivel, type PrioridadePiap } from '../common/regras-negocio.js';
-import type { LinhaComentario, LinhaEscalonamento } from '../reunioes/reunioes.repositorio.js';
+import { calcularPrioridadePiap, niveisDoPiap, type PrioridadePiap } from '../common/regras-negocio.js';
+import type { LinhaComentario, LinhaEscalonamento } from '../common/linhas.js';
 import { PiapsRepositorio, type FiltroPiaps, type LinhaPiap } from './piaps.repositorio.js';
 
 export const COMENTARIOS_POR_PIAP = 5;
 
 export function mapearPiap(p: LinhaPiap, escalonamentos: LinhaEscalonamento[], comentarios: LinhaComentario[]) {
-  // Nível mais alto que a anomalia já alcançou (começa em N1, como no legado)
-  const nivelAtual = escalonamentos.reduce((maior, e) => Math.max(maior, ordemNivel(e.nivel_destino)), 1);
+  const niveis = niveisDoPiap(escalonamentos.map((e) => e.nivel_destino));
   const prioridade: PrioridadePiap = calcularPrioridadePiap({
     top3: p.top3 === true,
     go_and_see: p.go_and_see === true,
     suporte_solicitado: p.suporte_solicitado === true,
     status: p.status,
     totalEscalonamentos: escalonamentos.length,
-    maiorNivelAtingido: nivelAtual,
+    maiorNivelAtingido: niveis.maior,
     impacto: p.impacto,
   });
   return {
@@ -31,7 +30,7 @@ export function mapearPiap(p: LinhaPiap, escalonamentos: LinhaEscalonamento[], c
     suporte_solicitado: p.suporte_solicitado === true,
     status: p.status ?? '',
     criado_em: p.criado_em ?? '',
-    nivel_atual: `N${nivelAtual}`,
+    nivel_atual: `N${niveis.atual}`,
     prioridade,
     escalonamentos: escalonamentos.map((e) => ({
       id: e.id,
