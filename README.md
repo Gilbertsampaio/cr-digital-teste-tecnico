@@ -39,7 +39,7 @@ Sobe o container `pgr-postgres`, gera e carrega os dados e aplica os índices:
 ```
 
 ```powershell
-.\scripts\carga.ps1                 # Windows PowerShell
+powershell -ExecutionPolicy Bypass -File .\scripts\carga.ps1   # Windows (a política padrão bloqueia scripts .ps1)
 ```
 
 Os padrões da API já apontam para esse banco (`localhost:55432`, `pgr_dev`/`pgr_dev_password`): não precisa de `.env`.
@@ -68,7 +68,8 @@ Os padrões da API já apontam para esse banco (`localhost:55432`, `pgr_dev`/`pg
    "C:\Program Files\PostgreSQL\16\bin\psql.exe" -U postgres -d pgr_teste -f database.sql
    ```
 
-3. Crie `backend/.env` apontando para esse banco (as demais variáveis ficam no padrão):
+3. Crie `backend/.env` **só com estas linhas** (as demais variáveis ficam no padrão). Se preferir partir do
+   `backend/.env.example`, copie-o e **altere** as linhas existentes em vez de acrescentar novas:
 
    ```
    PGR_DB_PORT=5432
@@ -80,15 +81,18 @@ Os padrões da API já apontam para esse banco (`localhost:55432`, `pgr_dev`/`pg
 > que confunde quem edita só a primeira. Variáveis já definidas no ambiente do sistema têm prioridade sobre o `.env`.
 > Depois de editar o `.env`, **reinicie a API** (Ctrl+C e rode de novo): ele só é lido na inicialização.
 
-Alternativa para quem já tem `psql` e um usuário `pgr_dev`: `PGHOST=localhost PGPORT=5432 ./scripts/carga-psql.sh`
-carrega a partir dos CSVs. Os índices podem ser reaplicados a qualquer momento com `npm run banco:indices`.
+Alternativa para quem já tem `psql`, um usuário `pgr_dev` e o banco `pgr_teste` criado:
+`PGHOST=localhost PGPORT=5432 ./scripts/carga-psql.sh` carrega a partir dos CSVs. Nesse caso o `.env` só precisa de
+`PGR_DB_PORT=5432` (usuário e senha padrão já são `pgr_dev`/`pgr_dev_password`). Os índices podem ser reaplicados a qualquer momento com `npm run banco:indices`.
 
 ## Rodando a API
 
+Na raiz do projeto (Windows: Prompt de Comando ou PowerShell):
+
 ```bash
-cd backend
-npm ci
-npm run start:dev    # API em http://localhost:3400 (teste: http://localhost:3400/health)
+npm run instalar      # dependências do backend
+npm run dev:backend   # API em http://localhost:3400
 ```
 
-O painel web e o `npm run dev:all` (API e painel juntos) entram nos próximos cards.
+Teste rápido: http://localhost:3400/api/plantas deve listar as plantas (confirma que a API alcança o banco).
+O painel web e o `npm run dev:all` (API e painel juntos) entram com o card do painel.
