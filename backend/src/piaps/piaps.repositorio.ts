@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { BancoService, type ExecutorSql } from '../banco/banco.service.js';
-import type { LinhaComentario, LinhaEscalonamento } from '../reunioes/reunioes.repositorio.js';
+import type { LinhaComentario, LinhaEscalonamento } from '../common/linhas.js';
 
 export interface LinhaPiap {
   id: number;

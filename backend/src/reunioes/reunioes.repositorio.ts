@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { BancoService, type ExecutorSql } from '../banco/banco.service.js';
 import type { Nivel } from '../common/regras-negocio.js';
+import type { LinhaComentario, LinhaEscalonamento } from '../common/linhas.js';
 import type { Turno } from '../common/validacao.js';
 
 export interface LinhaReuniao {
@@ -76,15 +77,6 @@ export interface LinhaPlano {
   concluido: boolean | null;
 }
 
-export interface LinhaComentario {
-  id: number;
-  entidade_id: number;
-  pessoa_id: number | null;
-  autor: string | null;
-  texto: string | null;
-  criado_em: string | null;
-}
-
 export interface LinhaPiapReuniao {
   id: number;
   criado_por: number | null;
@@ -95,16 +87,6 @@ export interface LinhaPiapReuniao {
   go_and_see: boolean | null;
   suporte_solicitado: boolean | null;
   status: string | null;
-  criado_em: string | null;
-}
-
-export interface LinhaEscalonamento {
-  id: number;
-  piap_id: number;
-  nivel_origem: string | null;
-  nivel_destino: string | null;
-  campo_escalonado_id: number | null;
-  motivo: string | null;
   criado_em: string | null;
 }
 
