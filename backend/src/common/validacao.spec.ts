@@ -27,7 +27,7 @@ describe('exigirId', () => {
     expect(exigirId(' 42 ', 'id')).toBe(42);
   });
 
-  it.each([undefined, '', 'abc', '-1', '0', '1.5', '1e3', "1; DROP TABLE reuniao"])('rejeita %j com 400', (v) => {
+  it.each([undefined, '', 'abc', '-1', '0', '1.5', '1e3', '1; DROP TABLE reuniao'])('rejeita %j com 400', (v) => {
     const erro = erroDe(() => exigirId(v, 'ID de reunião'));
     expect(erro.statusCode).toBe(400);
     expect(erro.message).toBe('ID de reunião inválido');
@@ -101,5 +101,22 @@ describe('limite e cursor', () => {
     expect(cursor('120')).toBe(120);
     expect(() => cursor('-1')).toThrow(RequisicaoInvalida);
     expect(() => cursor('99999999999999999999')).toThrow(RequisicaoInvalida);
+  });
+});
+
+describe('parâmetro repetido ou em formato de objeto na query string', () => {
+  // O Express entrega string[] para ?plantaId=1&plantaId=2 e objeto para ?turno[x]=A
+  it.each([
+    ['idOpcional', () => idOpcional(['1', '2'], 'plantaId')],
+    ['exigirId', () => exigirId(['7'], 'ID de reunião')],
+    ['nivelOpcional', () => nivelOpcional(['N1', 'N2'])],
+    ['turnoOpcional', () => turnoOpcional({ x: 'A' })],
+    ['booleanoOpcional', () => booleanoOpcional(['true'], 'top3')],
+    ['statusOpcional', () => statusOpcional(['ABERTO', 'FECHADO'])],
+    ['limite', () => limite(['5', '6'], 12)],
+    ['cursor', () => cursor(['10'])],
+    ['número cru', () => idOpcional(5, 'plantaId')],
+  ])('%s responde 400 em vez de quebrar', (_nome, chamar) => {
+    expect(chamar).toThrow(RequisicaoInvalida);
   });
 });

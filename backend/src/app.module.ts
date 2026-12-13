@@ -2,12 +2,10 @@ import { Module, type MiddlewareConsumer, type NestModule } from '@nestjs/common
 import { BancoModule } from './banco/banco.module.js';
 import { MetricasMiddleware } from './common/metricas.middleware.js';
 import { ReferenciasModule } from './referencias/referencias.module.js';
+import { ReunioesModule } from './reunioes/reunioes.module.js';
 
 @Module({
-  imports: [
-    BancoModule,
-    ReferenciasModule,
-  ],
+  imports: [BancoModule, ReferenciasModule, ReunioesModule],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
