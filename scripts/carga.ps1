@@ -79,4 +79,7 @@ foreach ($spec in $specs) {
   Invoke-DockerInput (Join-Path $Root "sql/dados/$table.csv") ($psql + @('-c',"COPY $table($columns) FROM STDIN WITH (FORMAT csv, HEADER true, NULL '');")) "Carga de $table"
 }
 
+# Índices da nova API (idempotente)
+Invoke-DockerInput (Join-Path $Root "sql/indices.sql") $psql "Índices"
+
 Write-Host "Carga concluída na porta $Port"
