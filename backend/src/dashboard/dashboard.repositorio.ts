@@ -31,8 +31,8 @@ export interface LinhaMetaPeriodo {
   tipo_periodo: string | null;
 }
 
-// Três consultas no total, qualquer que seja o número de snapshots (o legado fazia
-// 1 + N × (1 + 8 metas) + 3 contagens de PIAP: cerca de 100 consultas para 10 snapshots).
+// Três consultas fixas, qualquer que seja o número de snapshots (+ até 2 quando expiram os caches de
+// planta e indicador). O legado fazia 1 + N × (1 + 8 metas) + 3 contagens de PIAP: cerca de 100 para 10 snapshots.
 @Injectable()
 export class DashboardRepositorio {
   constructor(@Inject(BancoService) private readonly banco: ExecutorSql) {}
