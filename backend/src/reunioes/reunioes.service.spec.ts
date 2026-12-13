@@ -234,9 +234,20 @@ describe('ReunioesService.listar', () => {
 
 describe('ReunioesService.resumo', () => {
   it('404 quando a reunião não existe, sem consultar os blocos', async () => {
-    const { service, repo } = montar({ buscar: vi.fn().mockResolvedValue(undefined) });
+    const { service, repo, refs } = montar({ buscar: vi.fn().mockResolvedValue(undefined) });
     await expect(service.resumo(999)).rejects.toBeInstanceOf(NaoEncontrado);
-    expect(repo.participantes).not.toHaveBeenCalled();
+    const blocos = [
+      'participantes',
+      'pilares',
+      'indicadores',
+      'planos',
+      'comentariosDosPlanos',
+      'piaps',
+      'escalonamentosDosPiaps',
+      'comentarios',
+    ] as const;
+    for (const bloco of blocos) expect(repo[bloco]).not.toHaveBeenCalled();
+    expect(refs.mapaIndicadores).not.toHaveBeenCalled();
   });
 
   it('monta todos os blocos da síntese', async () => {
