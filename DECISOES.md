@@ -61,8 +61,9 @@ implementações rota a rota.
 
 ### 3.2 Consultas por requisição
 
-Contagem do legado obtida lendo o código (pior caso) e medida no CI com a base do teste. Na nova API o número
-é **fixo**, não depende do tamanho da página nem da quantidade de filhos de cada registro.
+Contagem do legado obtida lendo o código (teto, ou o caso da reunião 2 no resumo) e medida no CI com a base do
+teste. Na nova API o número é **fixo**, não depende do tamanho da página nem da quantidade de filhos de cada
+registro.
 
 | Rota | Legado (página padrão, lendo o código) | Legado medido no CI | Nova API |
 |---|---|---:|---:|
@@ -124,17 +125,18 @@ Resultado da [execução 49177994422](https://github.com/Gilbertsampaio/cr-digit
 (30 requisições por rota, concorrência 4, runner `ubuntu-latest`, PostgreSQL 16 como serviço; nenhuma falha nas duas
 APIs). Os tempos do runner são mais altos que os locais, mas a proporção é o que importa:
 
-| Rota | SQL legado → nova | p50 legado (com índices) | p50 nova, sem índices | p50 nova, com índices | Ganho com índices |
+| Rota | SQL legado → nova | Sem índices: legado / nova | Legado ÷ nova (sem índices) | Com índices: legado / nova | Legado ÷ nova (com índices) |
 |---|---:|---:|---:|---:|---:|
-| `/api/reunioes` | 61 → 1 | 675 ms | 33 ms | 4,0 ms | 169× |
-| `/api/reunioes?plantaId=3&nivel=N1` | 61 → 1 | 693 ms | 33 ms | 3,9 ms | 178× |
-| `/api/reunioes/2/resumo` | 31 → 9 | 462 ms | 91 ms | 9,9 ms | 47× |
-| `/api/dashboard/1` | 96 → 3 | 1.376 ms | 17 ms | 5,8 ms | 239× |
-| `/api/piaps` | 45 → 3 | 577 ms | 35 ms | 4,9 ms | 117× |
-| `/api/escalonamentos` | 20 → 1 | 235 ms | 3,4 ms | 4,4 ms | 54× |
+| `/api/reunioes` | 61 → 1 | 705 / 33 ms | 21× | 675 / 4,0 ms | 169× |
+| `/api/reunioes?plantaId=3&nivel=N1` | 61 → 1 | 726 / 33 ms | 22× | 693 / 3,9 ms | 178× |
+| `/api/reunioes/2/resumo` | 31 → 9 | 364 / 91 ms | 4,0× | 462 / 9,9 ms | 47× |
+| `/api/dashboard/1` | 96 → 3 | 1.221 / 17 ms | 71× | 1.376 / 5,8 ms | 239× |
+| `/api/piaps` | 45 → 3 | 635 / 35 ms | 18× | 577 / 4,9 ms | 117× |
+| `/api/escalonamentos` | 20 → 1 | 230 / 3,4 ms | 68× | 235 / 4,4 ms | 54× |
 
-O legado quase não muda com os índices (o custo dele é o número de idas ao banco, com `Pooling=false`); sem os
-índices, a nova API já fica entre 4× e 71× mais rápida só pela troca do N+1 por consultas agregadas.
+Sem os índices, a nova API já fica entre 4× e 71× mais rápida só pela troca do N+1 por consultas agregadas; com
+eles, entre 47× e 239×. O p50 do legado oscila entre -9% e +27% de uma fase para a outra, sem direção consistente
+(ruído do runner): o custo dele é o número de idas ao banco, com `Pooling=false`, e não a falta de índice.
 
 ## 5. Contrato da API
 
