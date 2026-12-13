@@ -12,16 +12,9 @@ import { ListaComentarios } from '../componentes/ListaComentarios';
 import { CadeiaEscalonamento } from '../componentes/CadeiaEscalonamento';
 import { Selo, SeloStatus } from '../componentes/Selo';
 import { Tabela } from '../componentes/Tabela';
+import { TabelaMedicoes } from '../componentes/TabelaMedicoes';
 import { useCarregarDados } from '../componentes/useCarregarDados';
-import {
-  formatarData,
-  formatarDataHora,
-  formatarDuracao,
-  formatarHora,
-  formatarNumero,
-  plural,
-  proporcao,
-} from '../formato';
+import { formatarData, formatarDataHora, formatarDuracao, formatarHora, plural, proporcao } from '../formato';
 import { DESCRICAO_NIVEL, SEMAFORO, STATUS_PIAP, STATUS_PLANO, STATUS_REUNIAO, STATUS_TEMPO } from '../status';
 
 // Síntese completa do ritual: presença, pilares, indicadores, planos, PIAPS e comentários
@@ -86,7 +79,7 @@ export function ResumoReuniao() {
         <Indicador
           rotulo="Planos de ação"
           valor={dados.planos_acao.length}
-          detalhe={`${dados.planos_acao.filter((p) => !p.concluido).length} em aberto`}
+          detalhe={`${dados.planos_acao.filter((p) => p.em_aberto).length} em aberto`}
         />
       </div>
 
@@ -147,39 +140,7 @@ export function ResumoReuniao() {
           descricao="Valor efetivo considera o override de contingência, quando houver"
           semPadding
         >
-          <Tabela
-            itens={dados.indicadores}
-            vazio="Nenhum indicador apurado nesta reunião."
-            colunas={[
-              'KPI',
-              { titulo: 'Realizado', className: 'num' },
-              { titulo: 'Override', className: 'num' },
-              { titulo: 'Efetivo', className: 'num' },
-              { titulo: 'Acumulado', className: 'num' },
-              { titulo: 'Meta', className: 'num' },
-              'Origem',
-              'Semáforo',
-            ]}
-            linha={(i) => (
-              <tr key={i.id}>
-                <td className="font-medium">{i.nome}</td>
-                <td className="num">{formatarNumero(i.real)}</td>
-                <td className="num">{i.override_valor === null ? '—' : formatarNumero(i.override_valor)}</td>
-                <td className="num font-semibold">
-                  {formatarNumero(i.valor_efetivo)} {i.unidade}
-                </td>
-                <td className="num">{formatarNumero(i.acumulado)}</td>
-                <td className="num">
-                  {formatarNumero(i.meta)}
-                  <div className="text-xs text-suave">{i.tipo_periodo}</div>
-                </td>
-                <td className="text-xs">{i.origem}</td>
-                <td>
-                  <SeloStatus mapa={SEMAFORO} valor={i.semaforo} />
-                </td>
-              </tr>
-            )}
-          />
+          <TabelaMedicoes itens={dados.indicadores} vazio="Nenhum indicador apurado nesta reunião." completa />
         </CardSecao>
 
         <CardSecao titulo="Planos de ação" semPadding>

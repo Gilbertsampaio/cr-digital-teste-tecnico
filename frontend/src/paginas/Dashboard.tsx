@@ -11,6 +11,7 @@ import { Indicador } from '../componentes/Indicador';
 import { RodapeMetricas } from '../componentes/RodapeMetricas';
 import { Selo, SeloStatus } from '../componentes/Selo';
 import { Tabela } from '../componentes/Tabela';
+import { TabelaMedicoes } from '../componentes/TabelaMedicoes';
 import { useCarregarDados } from '../componentes/useCarregarDados';
 import { usePlantas } from '../componentes/usePlantas';
 import { formatarData, formatarDataCurta, formatarNumero, formatarPercentual } from '../formato';
@@ -31,7 +32,9 @@ export function DashboardRedirecionar() {
 export function Dashboard() {
   const { plantaId = '1' } = useParams();
   const [params, setParams] = useSearchParams();
-  const dias = Number(params.get('dias')) || 10;
+  // Só as janelas do seletor: outro valor na URL voltaria a 10 em vez de mostrar uma janela e carregar outra
+  const diasUrl = Number(params.get('dias'));
+  const dias = JANELAS.includes(diasUrl) ? diasUrl : 10;
   const navegar = useNavigate();
   const plantas = usePlantas();
   const [selecionado, setSelecionado] = useState<number | null>(null);
@@ -159,11 +162,15 @@ export function Dashboard() {
           </div>
 
           <div className="mb-6">
-            <CardSecao titulo="Evolução do OEE" descricao={`Snapshot mais recente: ${formatarData(ultimo.periodo)}`}>
+            <CardSecao
+              titulo="Evolução do OEE"
+              descricao={`Um ponto por snapshot (pode haver mais de um no mesmo dia). Mais recente: ${formatarData(ultimo.periodo)}`}
+            >
               <GraficoLinha
                 descricao="OEE por período"
                 pontos={cronologico.map((s) => ({
                   rotulo: formatarDataCurta(s.periodo),
+                  detalhe: `Snapshot #${s.id}`,
                   valor: s.oee,
                 }))}
                 referencias={REFERENCIAS_OEE}
@@ -187,12 +194,23 @@ export function Dashboard() {
                 linha={(s) => (
                   <tr
                     key={s.id}
-                    className={`tabela-linha-clicavel ${detalhe?.id === s.id ? 'bg-blue-50/60' : ''}`}
+                    className={`tabela-linha-clicavel ${detalhe?.id === s.id ? 'tabela-linha-selecionada' : ''}`}
                     onClick={() => setSelecionado(s.id)}
-                    aria-selected={detalhe?.id === s.id}
                   >
                     <td className="whitespace-nowrap">
-                      {formatarData(s.periodo)}
+                      {/* Botão para quem usa teclado; o clique na linha é só um atalho */}
+                      <button
+                        type="button"
+                        className="font-medium text-primaria hover:underline"
+                        aria-pressed={detalhe?.id === s.id}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelecionado(s.id);
+                        }}
+                      >
+                        {formatarData(s.periodo)}
+                      </button>
+                      <div className="text-xs text-suave">#{s.id}</div>
                       {s.recalculado && <div className="text-xs text-suave">recalculado</div>}
                     </td>
                     <td className="num">{formatarNumero(s.delay)}</td>
@@ -212,35 +230,9 @@ export function Dashboard() {
               descricao="Realizado, override de contingência, meta do período e semáforo"
               semPadding
             >
-              <Tabela
-                itens={detalhe?.kpis ?? []}
+              <TabelaMedicoes
+                itens={(detalhe?.kpis ?? []).map((k) => ({ ...k, id: k.medicao_id }))}
                 vazio="Nenhuma medição neste período."
-                colunas={[
-                  'KPI',
-                  { titulo: 'Real', className: 'num' },
-                  { titulo: 'Efetivo', className: 'num' },
-                  { titulo: 'Meta', className: 'num' },
-                  'Origem',
-                  'Semáforo',
-                ]}
-                linha={(k) => (
-                  <tr key={k.medicao_id}>
-                    <td className="font-medium">{k.nome}</td>
-                    <td className="num">{formatarNumero(k.real)}</td>
-                    <td className="num font-semibold">
-                      {formatarNumero(k.valor_efetivo)}
-                      {k.override_valor !== null && <div className="text-xs font-normal text-suave">override</div>}
-                    </td>
-                    <td className="num">
-                      {formatarNumero(k.meta)}
-                      <div className="text-xs text-suave">{k.tipo_periodo}</div>
-                    </td>
-                    <td className="text-xs">{k.origem}</td>
-                    <td>
-                      <SeloStatus mapa={SEMAFORO} valor={k.semaforo} />
-                    </td>
-                  </tr>
-                )}
               />
             </CardSecao>
           </div>

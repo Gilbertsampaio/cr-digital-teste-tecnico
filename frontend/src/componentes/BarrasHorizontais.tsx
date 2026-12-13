@@ -15,7 +15,7 @@ export function BarrasHorizontais({ barras, formatar }: BarrasHorizontaisProps) 
   return (
     <ul className="space-y-3">
       {barras.map((b) => (
-        <li key={b.rotulo} title={b.detalhe}>
+        <li key={b.rotulo}>
           <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
             <span className="font-medium">{b.rotulo}</span>
             <span className="tabular-nums text-suave">{formatar(b.valor)}</span>

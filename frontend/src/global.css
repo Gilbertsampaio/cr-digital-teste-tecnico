@@ -689,3 +689,14 @@ body {
   font-size: 13px;
   font-weight: 700;
 }
+
+/* Balão de textos longos (ex.: motivo do escalonamento): quebra a linha em vez de vazar da tela */
+.tooltip-top::after {
+  width: max-content;
+  max-width: 280px;
+  white-space: normal;
+  line-height: 1.4;
+}
+.tabela tbody tr.tabela-linha-selecionada td {
+  background: color-mix(in srgb, var(--cor-primaria) 9%, var(--cor-superficie));
+}
