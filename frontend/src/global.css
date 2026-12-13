@@ -700,3 +700,22 @@ body {
 .tabela tbody tr.tabela-linha-selecionada td {
   background: color-mix(in srgb, var(--cor-primaria) 9%, var(--cor-superficie));
 }
+
+/* Botão só com ícone dentro de tabelas (ex.: abrir os detalhes de uma linha) */
+.botao-icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--cor-texto-suave);
+  cursor: pointer;
+}
+.botao-icone:hover,
+.botao-icone:focus-visible {
+  border-color: var(--cor-borda);
+  color: var(--cor-primaria-texto);
+}
