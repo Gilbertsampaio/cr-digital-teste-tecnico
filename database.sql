@@ -426180,13 +426180,6 @@ CREATE INDEX ix_piap_reuniao ON public.piap USING btree (reuniao_id);
 
 
 --
--- Name: ix_piap_status_id; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX ix_piap_status_id ON public.piap USING btree (upper((status)::text), id);
-
-
---
 -- Name: ix_plano_acao_reuniao; Type: INDEX; Schema: public; Owner: -
 --
 

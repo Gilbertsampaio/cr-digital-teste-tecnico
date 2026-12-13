@@ -17,8 +17,8 @@ CREATE INDEX IF NOT EXISTS ix_snapshot_planta_periodo        ON dashboard_snapsh
 CREATE INDEX IF NOT EXISTS ix_indicador_valor_planta_periodo ON indicador_valor (planta_id, periodo, id);
 CREATE INDEX IF NOT EXISTS ix_meta_planta_periodo_indicador  ON meta_indicador (planta_id, periodo, indicador_id, id);
 
--- PIAPS: filtros por status (case-insensitive), top3 e planta
-CREATE INDEX IF NOT EXISTS ix_piap_status_id ON piap (UPPER(status), id);
+-- PIAPS: filtro por planta. Status não tem índice: cada status cobre 20% a 35% da tabela e o
+-- planejador prefere a varredura pela chave primária (conferido com EXPLAIN na revisão do card #2).
 CREATE INDEX IF NOT EXISTS ix_piap_planta_id ON piap (planta_id, id);
 
 -- Escalonamentos por PIAP (cadeia) e filtros de nível
