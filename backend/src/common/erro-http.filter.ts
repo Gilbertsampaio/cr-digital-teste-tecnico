@@ -14,6 +14,9 @@ export class ErroHttpFilter implements ExceptionFilter {
     const req = http.getRequest<Request>();
     const { status, corpo } = this.traduzir(excecao, req);
     if (status >= 500) this.logger.error(`${req.method} ${req.originalUrl}`, (excecao as Error)?.stack);
+    else if (excecao instanceof HttpException && !(excecao instanceof HttpErro) && status !== 404) {
+      this.logger.warn(`${req.method} ${req.originalUrl}: ${excecao.message}`);
+    }
     res.status(status).json(corpo);
   }
 
@@ -27,7 +30,10 @@ export class ErroHttpFilter implements ExceptionFilter {
     if (excecao instanceof HttpException) {
       const status = excecao.getStatus();
       if (status === 404) return { status, corpo: { erro: 'Rota não encontrada', caminho: req.path } };
-      return { status, corpo: { erro: excecao.message } };
+      // Mensagens do Nest/Express vêm em inglês e com detalhes internos: o cliente recebe um texto fixo
+      if (status < 500)
+        return { status, corpo: { erro: status === 400 ? 'Requisição inválida' : 'Requisição não aceita' } };
+      return { status, corpo: { erro: 'Erro interno' } };
     }
     return { status: 500, corpo: { erro: 'Erro interno' } };
   }

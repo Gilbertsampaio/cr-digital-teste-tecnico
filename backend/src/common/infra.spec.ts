@@ -1,4 +1,4 @@
-import { HttpException, NotFoundException } from '@nestjs/common';
+import { HttpException, Logger, NotFoundException } from '@nestjs/common';
 import { lastValueFrom, of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { armazenamentoRequisicao } from '../banco/contexto-requisicao.js';
@@ -29,8 +29,15 @@ describe('ErroHttpFilter.traduzir', () => {
     });
   });
 
-  it('outras HttpException mantêm o status', () => {
-    expect(filtro.traduzir(new HttpException('Muitas requisições', 429), req).status).toBe(429);
+  it('outras HttpException mantêm o status, com mensagem fixa em português', () => {
+    expect(filtro.traduzir(new HttpException('Too Many Requests', 429), req)).toEqual({
+      status: 429,
+      corpo: { erro: 'Requisição não aceita' },
+    });
+    expect(filtro.traduzir(new HttpException("Failed to decode param '%E0%A4%A'", 400), req)).toEqual({
+      status: 400,
+      corpo: { erro: 'Requisição inválida' },
+    });
   });
 
   it('erro inesperado vira 500 sem vazar detalhes internos', () => {
@@ -38,6 +45,41 @@ describe('ErroHttpFilter.traduzir', () => {
       status: 500,
       corpo: { erro: 'Erro interno' },
     });
+  });
+});
+
+describe('ErroHttpFilter.catch', () => {
+  function hostFalso() {
+    const res = { status: vi.fn(), json: vi.fn() };
+    res.status.mockReturnValue(res);
+    const req = { method: 'GET', path: '/api/x', originalUrl: '/api/x?a=1' };
+    const host = { switchToHttp: () => ({ getResponse: () => res, getRequest: () => req }) };
+    return { res, host: host as never };
+  }
+
+  it('responde com o status e o corpo traduzidos e registra a pilha só no 500', () => {
+    const filtro = new ErroHttpFilter();
+    const erro = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const { res, host } = hostFalso();
+    filtro.catch(new Error('falha interna'), host);
+    expect(res.status).toHaveBeenCalledWith(500);
+    expect(res.json).toHaveBeenCalledWith({ erro: 'Erro interno' });
+    expect(erro).toHaveBeenCalledTimes(1);
+
+    const outro = hostFalso();
+    filtro.catch(new RequisicaoInvalida('nivel inválido'), outro.host);
+    expect(outro.res.status).toHaveBeenCalledWith(400);
+    expect(erro).toHaveBeenCalledTimes(1);
+    erro.mockRestore();
+  });
+
+  it('manda a mensagem original do framework para o log em warn', () => {
+    const aviso = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const { res, host } = hostFalso();
+    new ErroHttpFilter().catch(new HttpException('Failed to decode param', 400), host);
+    expect(res.json).toHaveBeenCalledWith({ erro: 'Requisição inválida' });
+    expect(aviso).toHaveBeenCalledWith('GET /api/x?a=1: Failed to decode param');
+    aviso.mockRestore();
   });
 });
 
@@ -72,9 +114,9 @@ describe('SomenteGetMiddleware', () => {
     return res;
   }
 
-  it('deixa GET passar', () => {
+  it.each(['GET', 'HEAD', 'OPTIONS'])('deixa %s passar', (metodo) => {
     const next = vi.fn();
-    middleware.use({ method: 'GET' } as never, respostaFalsa() as never, next);
+    middleware.use({ method: metodo } as never, respostaFalsa() as never, next);
     expect(next).toHaveBeenCalled();
   });
 
@@ -85,5 +127,6 @@ describe('SomenteGetMiddleware', () => {
     expect(next).not.toHaveBeenCalled();
     expect(res.status).toHaveBeenCalledWith(405);
     expect(res.json).toHaveBeenCalledWith({ erro: 'Método não permitido', metodo_recebido: 'DELETE' });
+    expect(res.setHeader).toHaveBeenCalledWith('Allow', 'GET, HEAD, OPTIONS');
   });
 });
