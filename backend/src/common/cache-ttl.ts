@@ -7,6 +7,8 @@ export class CacheTtl<T> {
   private valor: T | undefined;
   private expiraEm = 0;
   private emCarga: Promise<T> | undefined;
+  // Incrementada a cada invalidar(): uma carga iniciada antes da invalidação não grava o resultado
+  private geracao = 0;
 
   constructor(
     private readonly carregar: () => Promise<T>,
@@ -17,20 +19,26 @@ export class CacheTtl<T> {
   async obter(): Promise<T> {
     if (this.valor !== undefined && this.agora() < this.expiraEm) return this.valor;
     if (!this.emCarga) {
-      this.emCarga = this.carregar()
+      const geracao = this.geracao;
+      const carga = this.carregar()
         .then((v) => {
-          this.valor = v;
-          this.expiraEm = this.agora() + this.ttlMs;
+          if (geracao === this.geracao) {
+            this.valor = v;
+            this.expiraEm = this.agora() + this.ttlMs;
+          }
           return v;
         })
         .finally(() => {
-          this.emCarga = undefined;
+          if (this.emCarga === carga) this.emCarga = undefined;
         });
+      this.emCarga = carga;
     }
     return this.emCarga;
   }
 
   invalidar(): void {
+    this.geracao++;
+    this.emCarga = undefined;
     this.valor = undefined;
     this.expiraEm = 0;
   }
