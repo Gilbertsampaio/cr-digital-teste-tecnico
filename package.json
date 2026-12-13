@@ -1,0 +1,23 @@
+{
+  "name": "cr-digital",
+  "private": true,
+  "description": "CR Digital: nova API (NestJS) e painel web (React) para rotinas industriais",
+  "scripts": {
+    "instalar": "npm ci && npm ci --prefix backend && npm ci --prefix frontend",
+    "banco:subir": "bash scripts/carga.sh",
+    "banco:indices": "npm run banco:indices --prefix backend",
+    "dev:backend": "npm run start:dev --prefix backend",
+    "dev:frontend": "npm run dev --prefix frontend",
+    "dev:all": "concurrently -k -n api,painel -c blue,magenta \"npm:dev:backend\" \"npm:dev:frontend\"",
+    "build": "npm run build --prefix backend && npm run build --prefix frontend",
+    "lint": "npm run lint --prefix backend && npm run lint --prefix frontend",
+    "typecheck": "npm run typecheck --prefix backend && npm run typecheck --prefix frontend",
+    "test": "npm test --prefix backend && npm test --prefix frontend",
+    "test:e2e": "npm run test:e2e --prefix backend",
+    "bench": "npm run bench --prefix backend",
+    "verificar:nomes": "node dev-scripts/verificar-nomes-caixa.mjs"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}
