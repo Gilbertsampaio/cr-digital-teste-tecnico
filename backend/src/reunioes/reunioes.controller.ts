@@ -1,5 +1,5 @@
-import { Controller, Get, Inject, Query } from '@nestjs/common';
-import { MAX_INT4, cursor, idOpcional, limite, nivelOpcional, turnoOpcional } from '../common/validacao.js';
+import { Controller, Get, Inject, Param, Query } from '@nestjs/common';
+import { MAX_INT4, cursor, exigirId, idOpcional, limite, nivelOpcional, turnoOpcional } from '../common/validacao.js';
 import { ReunioesService } from './reunioes.service.js';
 
 export const LIMITE_PADRAO_REUNIOES = 12;
@@ -18,5 +18,11 @@ export class ReunioesController {
       limite: limite(q.limit, LIMITE_PADRAO_REUNIOES),
       cursor: cursor(q.cursor),
     });
+  }
+
+  // GET /api/reunioes/:id/resumo
+  @Get(':id/resumo')
+  resumo(@Param('id') id: string) {
+    return this.service.resumo(exigirId(id, 'ID de reunião'));
   }
 }
