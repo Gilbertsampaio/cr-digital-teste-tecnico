@@ -662,3 +662,30 @@ body {
     animation: none;
   }
 }
+
+/* ------------------------------------------------------------------ aviso de falha (dados anteriores na tela) */
+.aviso-falha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 14px;
+  border: 1px solid #f6c4c4;
+  border-left: 3px solid var(--cor-critico);
+  border-radius: var(--raio);
+  background: #fdf3f3;
+  color: #7f1d1d;
+}
+.aviso-falha-icone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--cor-critico);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+}

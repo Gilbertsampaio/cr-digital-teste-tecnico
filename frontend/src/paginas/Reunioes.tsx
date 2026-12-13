@@ -71,6 +71,8 @@ export function Reunioes() {
         )}
       </BarraFiltros>
 
+      {erro && dados && <FalhaCarregamento compacto mensagem={erro} onTentarNovamente={recarregar} />}
+
       {erro && !dados ? (
         <FalhaCarregamento mensagem={erro} onTentarNovamente={recarregar} />
       ) : !dados ? (
