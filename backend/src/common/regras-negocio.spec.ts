@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   arredondar,
   avaliarSaudePlanta,
+  pontuarRiscoPlanta,
   calcularPrioridadePiap,
   calcularSemaforo,
   classificarMovimento,
@@ -79,7 +80,10 @@ describe('valorEfetivo e resolverMeta', () => {
   });
 
   it('usa a meta do período quando numérica', () => {
-    expect(resolverMeta({ valor: '7,5', tipo_periodo: 'MES' }, { meta: 8 })).toEqual({ meta: 7.5, tipo_periodo: 'MES' });
+    expect(resolverMeta({ valor: '7,5', tipo_periodo: 'MES' }, { meta: 8 })).toEqual({
+      meta: 7.5,
+      tipo_periodo: 'MES',
+    });
   });
 
   it('cai na meta do cadastro quando a do período não é numérica', () => {
@@ -170,15 +174,29 @@ describe('calcularPrioridadePiap', () => {
   });
 
   it('top3 + suporte + parada de linha é imediata', () => {
-    expect(
-      calcularPrioridadePiap({ ...base, top3: true, suporte_solicitado: true, impacto: 'Parada de linha' }),
-    ).toBe('P0_IMEDIATA'); // 35 + 25 + 25
+    expect(calcularPrioridadePiap({ ...base, top3: true, suporte_solicitado: true, impacto: 'Parada de linha' })).toBe(
+      'P0_IMEDIATA',
+    ); // 35 + 25 + 25
   });
 
   it('escalonamentos e nível alto somam pontos', () => {
     expect(calcularPrioridadePiap({ ...base, totalEscalonamentos: 3, maiorNivelAtingido: 4 })).toBe('P1_ALTA'); // 55
     expect(calcularPrioridadePiap({ ...base, totalEscalonamentos: 1, maiorNivelAtingido: 3 })).toBe('P3_ROTINA'); // 25
     expect(calcularPrioridadePiap({ ...base, totalEscalonamentos: 2, maiorNivelAtingido: 3 })).toBe('P2_MEDIA'); // 35
+  });
+
+  it('limites exatos das faixas: 80, 55 e 30 pontos', () => {
+    expect(calcularPrioridadePiap({ ...base, top3: true, go_and_see: true, suporte_solicitado: true })).toBe(
+      'P0_IMEDIATA',
+    ); // 80
+    expect(
+      calcularPrioridadePiap({ ...base, top3: true, go_and_see: true, totalEscalonamentos: 1, maiorNivelAtingido: 3 }),
+    ).toBe('P0_IMEDIATA'); // 80
+    expect(calcularPrioridadePiap({ ...base, top3: true, go_and_see: true, impacto: 'perda' })).toBe('P1_ALTA'); // 65
+    expect(calcularPrioridadePiap({ ...base, top3: true, totalEscalonamentos: 2 })).toBe('P1_ALTA'); // 55
+    expect(calcularPrioridadePiap({ ...base, suporte_solicitado: true, totalEscalonamentos: 2 })).toBe('P2_MEDIA'); // 45
+    expect(calcularPrioridadePiap({ ...base, go_and_see: true, totalEscalonamentos: 1 })).toBe('P2_MEDIA'); // 30
+    expect(calcularPrioridadePiap({ ...base, suporte_solicitado: true })).toBe('P3_ROTINA'); // 25
   });
 
   it('impacto de perda soma 10', () => {
@@ -199,6 +217,18 @@ describe('resolverTendencia', () => {
 
   it('aceita a chave em inglês trend', () => {
     expect(resolverTendencia({ trend: 'QUEDA' }, 80, 80)).toBe('QUEDA');
+  });
+
+  it('tendencia em branco cai para trend e, sem as duas, deriva do OEE', () => {
+    expect(resolverTendencia({ tendencia: '   ', trend: 'QUEDA' }, 80, 80)).toBe('QUEDA');
+    expect(resolverTendencia({ tendencia: '' }, 90, 80)).toBe('MELHORA');
+  });
+
+  it('limiar de 0,5 p.p. é exclusivo', () => {
+    expect(resolverTendencia(null, 80.5, 80)).toBe('ESTAVEL');
+    expect(resolverTendencia(null, 80.51, 80)).toBe('MELHORA');
+    expect(resolverTendencia(null, 79.5, 80)).toBe('ESTAVEL');
+    expect(resolverTendencia(null, 79.49, 80)).toBe('QUEDA');
   });
 
   it('sem tendência no JSON, deriva do OEE anterior com limiar de 0,5', () => {
@@ -234,6 +264,51 @@ describe('avaliarSaudePlanta', () => {
 
   it('OEE baixo com muitos vermelhos escala para N4', () => {
     expect(avaliarSaudePlanta({ ...estavel, mediaOee: 70, qtdVermelhos: 4 })).toBe('CRITICO_ESCALONAR_N4'); // 65
+  });
+
+  // Cada componente isolado sobre a planta estável (risco 0): valor exatamente no limite e logo depois
+  it.each([
+    ['OEE 90 (comparação <)', { mediaOee: 90 }, 0],
+    ['OEE 89,99', { mediaOee: 89.99 }, 5],
+    ['OEE 85', { mediaOee: 85 }, 5],
+    ['OEE 84,99', { mediaOee: 84.99 }, 20],
+    ['OEE 75', { mediaOee: 75 }, 20],
+    ['OEE 74,99', { mediaOee: 74.99 }, 40],
+    ['Delay 5 (comparação >)', { mediaDelay: 5 }, 0],
+    ['Delay 5,01', { mediaDelay: 5.01 }, 10],
+    ['Delay 8', { mediaDelay: 8 }, 10],
+    ['Delay 8,01', { mediaDelay: 8.01 }, 20],
+    ['Speed Loss 3,5', { mediaSpeedLoss: 3.5 }, 0],
+    ['Speed Loss 3,51', { mediaSpeedLoss: 3.51 }, 7],
+    ['Speed Loss 6', { mediaSpeedLoss: 6 }, 7],
+    ['Speed Loss 6,01', { mediaSpeedLoss: 6.01 }, 15],
+    ['Waste 2', { mediaWaste: 2 }, 0],
+    ['Waste 2,01', { mediaWaste: 2.01 }, 8],
+    ['Waste 4', { mediaWaste: 4 }, 8],
+    ['Waste 4,01', { mediaWaste: 4.01 }, 15],
+    ['1 vermelho', { qtdVermelhos: 1 }, 0],
+    ['2 vermelhos', { qtdVermelhos: 2 }, 12],
+    ['3 vermelhos', { qtdVermelhos: 3 }, 12],
+    ['4 vermelhos', { qtdVermelhos: 4 }, 25],
+    ['5 amarelos', { qtdAmarelos: 5 }, 0],
+    ['6 amarelos', { qtdAmarelos: 6 }, 10],
+    ['2 overrides', { qtdOverrides: 2 }, 0],
+    ['3 overrides', { qtdOverrides: 3 }, 10],
+  ])('%s soma %i pontos', (_rotulo, ajuste, pontos) => {
+    expect(pontuarRiscoPlanta({ ...estavel, ...ajuste })).toBe(pontos);
+  });
+
+  it.each([
+    ['7 pontos fica em N1', { mediaSpeedLoss: 3.51 }, 7, 'ESTAVEL_N1'],
+    ['15 pontos exatos vai para N2', { mediaSpeedLoss: 6.01 }, 15, 'OBSERVACAO_N2'],
+    ['27 pontos fica em N2', { mediaOee: 80, mediaSpeedLoss: 3.51 }, 27, 'OBSERVACAO_N2'],
+    ['35 pontos exatos vai para N3', { mediaOee: 80, mediaSpeedLoss: 6.01 }, 35, 'ATENCAO_REVISAR_N3'],
+    ['55 pontos fica em N3', { mediaOee: 74.99, mediaSpeedLoss: 3.51, mediaWaste: 2.01 }, 55, 'ATENCAO_REVISAR_N3'],
+    ['60 pontos exatos vai para N4', { mediaOee: 74.99, mediaDelay: 8.01 }, 60, 'CRITICO_ESCALONAR_N4'],
+  ])('faixa: %s', (_rotulo, ajuste, pontos, esperado) => {
+    const entrada = { ...estavel, ...ajuste };
+    expect(pontuarRiscoPlanta(entrada)).toBe(pontos);
+    expect(avaliarSaudePlanta(entrada)).toBe(esperado);
   });
 });
 

@@ -1,6 +1,7 @@
 /**
  * Regras de negócio puras do CR Digital (sem I/O). Toda regra aqui é coberta por
- * testes unitários em tests/unit/regras.test.ts.
+ * testes unitários em regras-negocio.spec.ts. Onde o comportamento difere do legado,
+ * o comentário da função diz o que mudou e por quê (resumo no DECISOES.md).
  */
 
 export const NIVEIS = ['N1', 'N2', 'N3', 'N4', 'N5'] as const;
@@ -17,7 +18,11 @@ export interface DefinicaoIndicador {
   limite_amarelo: number | null;
 }
 
-/** Converte texto numérico aceitando ponto ou vírgula decimal ("4.49" ou "4,49"). */
+/**
+ * Converte texto numérico aceitando ponto ou vírgula decimal ("4.49" ou "4,49").
+ * Corrige o legado: lá o primeiro TryParse usa InvariantCulture com NumberStyles.Any, que trata a
+ * vírgula como separador de milhar, então "4,49" virava 449. Números com milhar ("1,234.5") viram null.
+ */
 export function converterNumeroFlexivel(texto: string | number | null | undefined): number | null {
   if (texto === null || texto === undefined) return null;
   if (typeof texto === 'number') return Number.isFinite(texto) ? texto : null;
@@ -112,7 +117,11 @@ export function tempoEsperadoPorNivel(nivel: string | null | undefined): number 
 
 export type StatusTempo = 'NO_PRAZO' | 'ACIMA_DO_PREVISTO' | 'ESTOURO_CRITICO' | 'MUITO_CURTA' | 'SEM_REGISTRO';
 
-/** Aderência do cronômetro da reunião ao tempo previsto do nível. */
+/**
+ * Aderência do cronômetro da reunião ao tempo previsto do nível.
+ * Sem cronômetro (nulo ou <= 0) é SEM_REGISTRO; o legado classificava como NO_PRAZO, o que
+ * dizia "no prazo" para uma reunião que nem marcou o tempo.
+ */
 export function classificarStatusTempo(nivel: string | null | undefined, timerSegundos: number): StatusTempo {
   if (!timerSegundos || timerSegundos <= 0) return 'SEM_REGISTRO';
   const meta = tempoEsperadoPorNivel(nivel);
@@ -197,8 +206,11 @@ export function calcularPrioridadePiap(e: EntradaPrioridadePiap): PrioridadePiap
 export type Tendencia = 'MELHORA' | 'ESTAVEL' | 'QUEDA' | string;
 
 /**
- * Tendência do snapshot: usa `kpi_json.tendencia` (ou `trend`); na ausência,
- * deriva comparando o OEE com o snapshot cronologicamente anterior (limiar de 0,5 p.p.).
+ * Tendência do snapshot: usa `kpi_json.tendencia` ou, se ausente ou em branco, `trend`.
+ * Sem nenhuma das duas, deriva comparando o OEE com `oeeAnterior`, que é o OEE do snapshot
+ * cronologicamente anterior (período mais antigo), com limiar de 0,5 p.p.
+ * Diferenças do legado: ele só derivava quando o kpi_json não era um JSON válido (devolvia ESTAVEL
+ * para um objeto sem tendência) e comparava com o snapshot seguinte na ordem DESC, isto é, o mais recente.
  */
 export function resolverTendencia(kpiJson: unknown, oeeAtual: number, oeeAnterior: number | null): Tendencia {
   if (kpiJson && typeof kpiJson === 'object' && !Array.isArray(kpiJson)) {
@@ -226,8 +238,8 @@ export interface EntradaSaudePlanta {
   qtdOverrides: number;
 }
 
-/** Classificação de saúde da planta para cascateamento hierárquico (regra herdada do legado). */
-export function avaliarSaudePlanta(e: EntradaSaudePlanta): SaudeOperacional {
+/** Pontuação de risco da planta (mesmos limites e pesos do legado). */
+export function pontuarRiscoPlanta(e: EntradaSaudePlanta): number {
   let risco = 0;
   if (e.mediaOee < 75) risco += 40;
   else if (e.mediaOee < 85) risco += 20;
@@ -247,7 +259,12 @@ export function avaliarSaudePlanta(e: EntradaSaudePlanta): SaudeOperacional {
 
   if (e.qtdAmarelos >= 6) risco += 10;
   if (e.qtdOverrides >= 3) risco += 10;
+  return risco;
+}
 
+/** Classificação de saúde da planta para cascateamento hierárquico (regra herdada do legado). */
+export function avaliarSaudePlanta(e: EntradaSaudePlanta): SaudeOperacional {
+  const risco = pontuarRiscoPlanta(e);
   if (risco >= 60) return 'CRITICO_ESCALONAR_N4';
   if (risco >= 35) return 'ATENCAO_REVISAR_N3';
   if (risco >= 15) return 'OBSERVACAO_N2';
